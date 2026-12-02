@@ -1,0 +1,77 @@
+// Camera that is moved by the hands, not by widgets: drag the empty background to walk around the model,
+// wheel / pinch to move closer (towards the point under the pointer), all with inertia and soft limits.
+import * as THREE from "three";
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+export class OrbitRig {
+  constructor(camera) {
+    this.camera = camera;
+    this.target = new THREE.Vector3(0, 1.05, 0);
+    this.goalTarget = this.target.clone();
+    this.yaw = 0.18; // radians around the model (0 = front)
+    this.pitch = 0.04;
+    this.dist = 3.2;
+    this.goal = { yaw: this.yaw, pitch: this.pitch, dist: this.dist };
+    this.vel = { yaw: 0, pitch: 0 };
+    this.limits = { distMin: 0.55, distMax: 4.2, pitchMin: -0.35, pitchMax: 0.75 };
+    this.dragging = false;
+    this.idleTime = 0;
+    this.update(0);
+  }
+
+  // background drag (pixels)
+  rotateBy(dx, dy, dtMs = 16) {
+    const k = 0.0052;
+    this.goal.yaw -= dx * k;
+    this.goal.pitch = clamp(this.goal.pitch + dy * k * 0.7, this.limits.pitchMin, this.limits.pitchMax);
+    this.vel.yaw = (-dx * k) / Math.max(dtMs, 8) * 16;
+    this.vel.pitch = (dy * k * 0.7) / Math.max(dtMs, 8) * 16;
+    this.idleTime = 0;
+  }
+
+  release() {
+    this.dragging = false;
+  }
+
+  // zoom towards a world point (the surface under the pointer), factor < 1 moves closer
+  zoom(factor, focus) {
+    const before = this.goal.dist;
+    this.goal.dist = clamp(this.goal.dist * factor, this.limits.distMin, this.limits.distMax);
+    const t = before > 0 ? 1 - this.goal.dist / before : 0;
+    if (focus) {
+      // move the orbit centre part of the way towards the focus point (closer = more), bounded to the body
+      const f = focus.clone();
+      f.y = clamp(f.y, 0.35, 1.75);
+      f.x = clamp(f.x, -0.5, 0.5);
+      f.z = clamp(f.z, -0.3, 0.3);
+      this.goalTarget.lerp(f, clamp(t * 1.6, -1, 1));
+    }
+    if (this.goal.dist > 2.6) this.goalTarget.lerp(new THREE.Vector3(0, 1.05, 0), 0.25);
+    this.idleTime = 0;
+  }
+
+  update(dt) {
+    const g = this.goal;
+    if (!this.dragging) {
+      // inertia after a flick
+      g.yaw += this.vel.yaw;
+      g.pitch = clamp(g.pitch + this.vel.pitch, this.limits.pitchMin, this.limits.pitchMax);
+      const damp = Math.pow(0.0025, dt);
+      this.vel.yaw *= damp;
+      this.vel.pitch *= damp;
+    }
+    const a = 1 - Math.pow(0.0008, dt); // critically damped follow
+    this.yaw += (g.yaw - this.yaw) * a;
+    this.pitch += (g.pitch - this.pitch) * a;
+    this.dist += (g.dist - this.dist) * a;
+    this.target.lerp(this.goalTarget, a);
+    const cp = Math.cos(this.pitch);
+    this.camera.position.set(
+      this.target.x + Math.sin(this.yaw) * cp * this.dist,
+      this.target.y + Math.sin(this.pitch) * this.dist,
+      this.target.z + Math.cos(this.yaw) * cp * this.dist,
+    );
+    this.camera.lookAt(this.target);
+  }
+}

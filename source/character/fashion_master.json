@@ -1,0 +1,43 @@
+{
+  "joints_compared": 264,
+  "joint_shift_mm": {
+    "median": 14.49,
+    "p95": 27.19,
+    "max": 47.54
+  },
+  "morphs": {
+    "Torso_Mass-Tone_min-min": 0.3,
+    "Torso_BreastMass-Mass-Tone_min-min-min": 0.3,
+    "Chest_SizeY_min": 0.2,
+    "Shoulders_Mass-Tone_min-min": 0.4,
+    "Shoulders_SizeX_min": 0.18,
+    "Shoulders_PosZ_min": 0.4,
+    "Neck_TrapeziousSize_min": 0.45,
+    "Neck_Length_max": 0.35,
+    "Neck_Mass-Tone_min-min": 0.25,
+    "Arms_UpperarmMass-UpperarmTone_min-min": 0.35,
+    "Arms_ForearmMass-ForearmTone_min-min": 0.2,
+    "Torso_Dorsi_min": 0.25,
+    "Torso_Vshape_min": 0.2,
+    "Abdomen_Mass-Tone_min-min": 0.2,
+    "Pelvis_GluteusMass-GluteusTone_min-min": 0.12,
+    "Legs_UpperlegsMass-UpperlegsTone_min-min": 0.15,
+    "Legs_LowerlegsMass-LowerlegsTone_min-min": 0.12
+  },
+  "original": {
+    "chest_girth_cm": 96.7,
+    "chest_depth_cm": 25.8,
+    "shoulder_joint_width_cm": 37.6,
+    "neck_length_cm": 11.3,
+    "shoulder_height_below_neck_base_cm": 7.2,
+    "height_cm": 186.0
+  },
+  "fashion": {
+    "chest_girth_cm": 90.1,
+    "chest_depth_cm": 25.0,
+    "shoulder_joint_width_cm": 34.6,
+    "neck_length_cm": 12.9,
+    "shoulder_height_below_neck_base_cm": 8.2,
+    "height_cm": 187.4
+  }
+}

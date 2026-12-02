@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ffffff">
+  <title>Tiger Hoodie · À Main Levée (private demo)</title>
+  <link rel="preload" href="/live/character_fashion.glb" as="fetch" type="model/gltf-binary" crossorigin>
+  <link rel="preload" href="/live/outfit.glb" as="fetch" type="model/gltf-binary" crossorigin>
+</head>
+<body data-mode="model">
+  <header class="site">
+    <span class="icon menu" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6.5h18M3 12h18M3 17.5h18"/></svg></span>
+    <span class="wordmark">À MAIN LEVÉE</span>
+    <span class="right">
+      <span class="members">Members</span>
+      <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/></svg></span>
+      <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 13H6.2z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg></span>
+    </span>
+  </header>
+
+  <main class="pdp">
+    <section class="media" aria-label="Product view">
+      <div class="title-block mobile-only">
+        <h1>Tiger Hoodie</h1>
+        <p class="sub">Washed black</p>
+      </div>
+      <div id="stage" class="stage" role="application" aria-roledescription="3D view" aria-label="Model wearing the Tiger Hoodie. Drag an arm to move it, pull the hoodie, drag the background to walk around, scroll or pinch to come closer.">
+        <p class="loading" id="loading" role="status">Loading…</p>
+      </div>
+      <p class="photo-note" id="photoNote" aria-live="polite"></p>
+    </section>
+
+    <section class="info" aria-label="Product details">
+      <div class="title-block desktop-only">
+        <h1>Tiger Hoodie</h1>
+        <p class="sub">Washed black</p>
+      </div>
+      <div class="line"><span class="k">Fit</span><span class="v">Oversized, dropped shoulder</span></div>
+      <div class="line"><span class="k">Fabric</span><span class="v">Heavyweight cotton</span></div>
+      <section class="fit-explore" aria-labelledby="fitTitle">
+        <div class="line sizes">
+          <span class="k" id="fitTitle">Explore the fit</span>
+          <span class="pills" role="radiogroup" aria-labelledby="fitTitle">
+            <button type="button" role="radio" data-size="S" aria-checked="false">S</button>
+            <button type="button" role="radio" data-size="M" aria-checked="true">M</button>
+            <button type="button" role="radio" data-size="L" aria-checked="false">L</button>
+            <button type="button" role="radio" data-size="XL" aria-checked="false">XL</button>
+          </span>
+        </div>
+        <p class="fine fit-copy">Compare how different garment sizes sit on the model. Future development would allow members to explore fit using actual garment measurements and individual body proportions.</p>
+        <p class="fine fit-note">Illustrative only: the sizes are simulated from one garment on the same body and do not represent AML’s size chart or a fit recommendation.</p>
+      </section>
+      <p class="gesture fine">Move an arm or pull the fabric directly on the model. Drag around it to turn, scroll or pinch to come closer.</p>
+      <details class="more" id="aboutDemo">
+        <summary>About this demo</summary>
+        <p class="fine">A private concept demo made for À Main Levée. It is not an official AML product page and has not been commissioned or endorsed by AML. Fit and fabric are an artistic interpretation, not a size recommendation. The back artwork is AML’s own graphic, used here from a small preview file.</p>
+        <p class="fine">3D and textures: hoodie “Hoodie” by ShoyoX (CC BY 4.0); jeans by sivayuce (CC BY 4.0, unbranded); sneakers by alban (CC BY 4.0); denim and cotton textures from Poly Haven (CC0); figure from MB-Lab; idle motion from Mixamo.</p>
+      </details>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
