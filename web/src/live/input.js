@@ -23,6 +23,9 @@ export class Input {
     el.addEventListener("lostpointercapture", (e) => this.up(e));
     el.addEventListener("wheel", (e) => this.wheel(e), { passive: false });
     el.addEventListener("contextmenu", (e) => e.preventDefault());
+    // the page loses the pointer (window switch, tab hidden, touch taken over by the browser): let go of everything
+    window.addEventListener("blur", () => this.cancel());
+    document.addEventListener("visibilitychange", () => { if (document.hidden) this.cancel(); });
   }
 
   toNdc(e) {
@@ -49,6 +52,7 @@ export class Input {
       this.mode = "pinch";
       const [a, b] = [...this.pointers.values()];
       this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+      this.pinch.at = this.app.picker?.pick(this.pinch.cx, this.pinch.cy)?.point || null;   // zoom towards what was under the fingers when the pinch began (picked once, not on every move)
       return;
     }
     if (this.pointers.size > 2) return;
@@ -91,10 +95,9 @@ export class Input {
       const [a, b] = [...this.pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-      const hit = this.app.picker?.pick(cx, cy);
-      this.app.orbit.zoom(this.pinch.d / Math.max(d, 1), hit?.point);
+      this.app.orbit.zoom(this.pinch.d / Math.max(d, 1), this.pinch.at);
       this.app.orbit.rotateBy(cx - this.pinch.cx, cy - this.pinch.cy, dtMs);
-      this.pinch = { d, cx, cy };
+      Object.assign(this.pinch, { d, cx, cy });
     } else if (this.mode === "camera") {
       this.app.orbit.rotateBy(dx, dy, dtMs);
     } else if ((this.mode === "arm" || this.mode === "cloth") && this.grab) {
@@ -116,6 +119,11 @@ export class Input {
       this.mode = null;
       this.hover(e);
     }
+  }
+
+  cancel() {
+    for (const id of this.pointers.keys()) { try { this.el.releasePointerCapture(id); } catch {} }
+    this.pointers.clear(); this.releaseGrab(); this.app.ik?.releaseAll?.(); this.app.orbit.release(); this.mode = null; this.el.style.cursor = "default";
   }
 
   releaseGrab() {

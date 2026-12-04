@@ -1,0 +1,11 @@
+// Garment views from the real page: torso front/side/back and both wrists.  node --env-file=<.env> garment-shots.mjs <outdir> [query] [t idle 0..1] [js before render]
+import fs from "node:fs"; import { browser, fresh } from "./hand-lib.mjs";
+const [out, query = "", t = "0", js = ""] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+const b = await browser(), p = await fresh(b, query, [900, 900]);
+const r = await p.evaluate(async ([t, js]) => { const { a, T, L, B, run } = window.H; const act = a.character.action; act.paused = false; act.timeScale = .001; act.time = +t * act.getClip().duration; run(90); if (js) await eval(`(async () => { ${js} })()`); L.setPR(1);
+  const o = {}, P = (n) => new T.Vector3().setFromMatrixPosition(B[n].matrixWorld);
+  const shot = (name, c, H, yaw, w = 900, hh = 900) => { const fov = 18, dist = H / 2 / Math.tan(fov * Math.PI / 360); L.renderer.setSize(w, hh, false); const cam = new T.PerspectiveCamera(fov, w / hh, .1, 40); cam.position.set(c.x + Math.sin(yaw) * dist, c.y, c.z + Math.cos(yaw) * dist); cam.lookAt(c); const ax = new T.Vector3(0, 1, 0); a.studio.key.position.copy(L.keyBase).applyAxisAngle(ax, yaw); a.studio.rim.position.copy(L.rimBase).applyAxisAngle(ax, yaw); a.studio.sync?.(yaw); L.scene.environmentRotation.y = L.envBase - yaw; L.renderer.render(L.scene, cam); L.renderer.render(L.scene, cam); const cv = document.createElement("canvas"); cv.width = w; cv.height = hh; const g = cv.getContext("2d"); g.fillStyle = "#f8f8f8"; g.fillRect(0, 0, w, hh); g.drawImage(L.canvas, 0, 0); o[name] = cv.toDataURL("image/jpeg", .92); };
+  const ch = P("Spine2"); ch.y -= .12; for (const [n, y] of [["front", 0], ["side", Math.PI / 2], ["back", Math.PI], ["q", -.6]]) shot(n, ch, 1.05, y);
+  for (const s of ["Left", "Right"]) { const h = P(s + "Hand"), f = P(s + "ForeArm"), c = h.clone().lerp(f, .25); const side = s === "Left" ? 1 : -1; shot("wrist" + s + "Out", c, .22, side * Math.PI / 2, 600, 600); shot("wrist" + s + "Front", c, .22, 0, 600, 600); shot("wrist" + s + "Back", c, .22, Math.PI, 600, 600); }
+  return o; }, [t, js]);
+for (const [k, u] of Object.entries(r)) fs.writeFileSync(`${out}/${k}.jpg`, Buffer.from(u.split(",")[1], "base64")); await b.close(); console.log("ok", Object.keys(r).length);

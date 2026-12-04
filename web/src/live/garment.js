@@ -13,9 +13,20 @@ import { occludable } from "./contact.js";
 // mesh apply to it). ?garment=old shows the earlier hoodie with its own corrections (cuffs.bin, room.bin).
 // r1 = k2 re-draped in Standing Idle (longer, softer sleeves, larger hood, straighter hem); ?garment=k2 shows the version before.
 const G_ = new URLSearchParams(location.search).get("garment");
-export const HOODIE = G_ === "old" ? null : G_ === "k2" ? "hoodie_k2" : "hoodie_r1";
+// Development preview: ?garment=tee | ls starts with the T-shirt / long sleeve. Every product page can switch between all three garments live.
+export const KIND = G_ === "tee" ? "tee" : G_ === "ls" ? "longsleeve" : "hoodie";
+// r2 (default): one neck rib joined at centre back, jersey thickness, own fabric per garment, sizes on every body (fit_tee / fit_ls); &rev=r1 the first version.
+const R1 = new URLSearchParams(location.search).get("rev") === "r1";
+// mesh of each garment (null = the earliest hoodie, ?garment=old); HOODIE is the hoodie's own
+export const MESH = { hoodie: G_ === "old" ? null : G_ === "k2" ? "hoodie_k2" : "hoodie_r1", tee: R1 ? "tee_r1" : "tee_r2", longsleeve: R1 ? "ls_r1" : "ls_r2" };
+export const HOODIE = MESH.hoodie;
+const FITDIRS = { hoodie_r1: "fit", tee_r2: "dev/fit_tee", ls_r2: "dev/fit_ls" };
+export const fitDir = (kind) => FITDIRS[MESH[kind]] || null;
+export const FITDIR = fitDir(KIND);
+const isNew = (name) => name === "hoodie_r1" || /^(tee|ls)_r/.test(name || "");   // meshes made by the build_r workflow (own weights, tie, maps)
+const NEWMESH = isNew(MESH[KIND]);
 async function newHoodie(mesh, base, name) {
-  const buf = await fetch(`${base}/${name}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}.bin ${r.status}`); return r.arrayBuffer(); });
+  const buf = await fetch(`${base}/${name.startsWith("hoodie") ? "" : "dev/"}${name}.bin`).then((r) => { if (!r.ok) throw new Error(`${name}.bin ${r.status}`); return r.arrayBuffer(); });
   const n = new Uint32Array(buf, 0, 1)[0], man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = (k, T) => new T(buf, 4 + n + man[k][0], man[k][1]);
   const g = new THREE.BufferGeometry(), A = (k, T, w, norm = false) => new THREE.BufferAttribute(at(k, T), w, norm);
   const slot = man.bones.map((b) => mesh.skeleton.bones.findIndex((x) => x.name === b)), si = at("si", Uint8Array).map((i) => slot[i]);
@@ -40,8 +51,9 @@ async function flattenJeans(mesh, base) {
 
 // Tie to the body: each hoodie point knows its nearest spot on the body (with that spot's own skinning). If a pose would take the
 // cloth below that skin, it is moved back out to the distance it has when standing (at most 4.5 mm). Standing still: no change.
-const TIE = (new URLSearchParams(location.search).get("tie") || (HOODIE === "hoodie_r1" ? "0.03,0.03,0.06,0" : "0.09,0.08,0.14,0.09")).split(",").map((v) => (+v).toFixed(4));
-function tieToBody(mesh) {
+const tieOf = (nm) => (new URLSearchParams(location.search).get("tie") || (nm ? "0.03,0.03,0.06,0" : "0.09,0.08,0.14,0.09")).split(",").map((v) => (+v).toFixed(4));
+function tieToBody(mesh, NEWMESH = true) {
+  const TIE = tieOf(NEWMESH);
   const patch = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
 attribute vec4 anc; attribute vec4 ancN; attribute vec4 ancI; attribute vec4 ancW;`)
@@ -49,14 +61,14 @@ attribute vec4 anc; attribute vec4 ancN; attribute vec4 ancI; attribute vec4 anc
   if ( anc.w > -0.5 ) {
     mat4 ab = ancW.x * getBoneMatrix( ancI.x ) + ancW.y * getBoneMatrix( ancI.y ) + ancW.z * getBoneMatrix( ancI.z ) + ancW.w * getBoneMatrix( ancI.w );
     vec3 ap = ( bindMatrixInverse * ab * bindMatrix * vec4( anc.xyz, 1.0 ) ).xyz, an = normalize( mat3( bindMatrixInverse ) * mat3( ab ) * mat3( bindMatrix ) * ancN.xyz );
-    vec3 ad = transformed - ap; float ah = dot( ad, an ), al = length( ad - an * ah ), need = anc.w - ah - ${HOODIE === "hoodie_r1" ? "max( 0.0, - uInflate ) * 0.8" : "0.0"};
+    vec3 ad = transformed - ap; float ah = dot( ad, an ), al = length( ad - an * ah ), need = anc.w - ah - ${NEWMESH ? "max( 0.0, - uInflate ) * 0.8" : "0.0"};
     if ( need > 0.0 ) transformed += an * min( need + 0.004 * smoothstep( 0.0, 0.003, need ), mix( ${TIE[0]}, ${TIE[3]}, max( ancN.w, 0.0 ) ) ) * ( 1.0 - smoothstep( ${TIE[1]}, ${TIE[2]}, al ) );
   }`);
   };
   for (const m of [mesh.material, mesh.customDepthMaterial]) if (m) { addPatch(m, "tie", patch); m.needsUpdate = true; }
 }
 
-export async function loadGarment(app, _name, quality, url = "/live/outfit.glb") {
+export async function loadGarment(app, _name, quality, url = "/live/outfit.glb", kind = KIND) {
   const base = url.slice(0, url.lastIndexOf("/"));
   const [gltf, meta] = await Promise.all([loader().loadAsync(url), fetch(`${base}/outfit.json`).then((r) => r.json()).catch(() => ({}))]);
   const mpu = meta.m_per_uv || { hoodie: 1.0, jeans: 1.44 };
@@ -64,7 +76,7 @@ export async function loadGarment(app, _name, quality, url = "/live/outfit.glb")
   const bones = app.character.bones;
   const meshes = {};
   const old = []; root.traverse((o) => { if (o.isSkinnedMesh && o.name.startsWith("Hoodie")) old.push(o); });
-  if (HOODIE) mpu.hoodie = await newHoodie(old[0], base, HOODIE);
+  const tmpl = old[0], glbGeo = tmpl.geometry;     // the glb's hoodie: its skeleton is shared by every garment (so the body sizes reach all of them)
   root.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     const sk = new THREE.Skeleton(o.skeleton.bones.map((b) => bones[b.name] || b), o.skeleton.boneInverses);
@@ -72,39 +84,74 @@ export async function loadGarment(app, _name, quality, url = "/live/outfit.glb")
     o.castShadow = true;
     o.receiveShadow = true;
     o.frustumCulled = false;
-    if (o.name.startsWith("Hoodie")) { o.material = cottonMaterial(app.renderer, base, mpu.hoodie, HOODIE || "hoodie"); o.material.shadowSide = THREE.FrontSide; }   // only the outside casts: the lining must not shade the outside where the two lie close together
-    else if (o.name.startsWith("Jeans")) o.material = denimMaterial(app.renderer, base, mpu.jeans);
-    else if (o.material) { o.material.vertexColors = false; o.material.roughness = 0.8; o.material.envMapIntensity = 0.8; occludable(o.material, addPatch); }
+    if (o.name.startsWith("Jeans")) o.material = denimMaterial(app.renderer, base, mpu.jeans);
+    else if (!o.name.startsWith("Hoodie") && o.material) { o.material.vertexColors = false; o.material.roughness = 0.8; o.material.envMapIntensity = 0.8; occludable(o.material, addPatch); }
     meshes[o.name] = o;
   });
-  if (HOODIE === "hoodie_r1" && meshes.Jeans) await flattenJeans(meshes.Jeans, base);
-  app.scene.add(root);
-  maxAnisotropy(root, app.renderer);
-  const hoodie = Object.values(meshes).find((m) => m.name.startsWith("Hoodie"));
+  if (NEWMESH && meshes.Jeans) await flattenJeans(meshes.Jeans, base);
+  const parent = tmpl.parent;
   const capsules = buildCapsules(app.character);
-  let cloth = null;
-  if (hoodie && quality.cloth !== false) {
-    cloth = new ClothProxy(hoodie, capsules, { iterations: (quality.clothIterations ?? 4) + 1, substeps: 1 });
-    injectOffsets(hoodie.material, cloth.uniforms);
-    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-    injectOffsets(depth, cloth.uniforms);
-    hoodie.customDepthMaterial = depth;
-    hoodie.material.needsUpdate = true;
+
+  // one slot per garment: its own mesh (same skeleton), material, cloth, size and arm corrections. Made once, kept for coming back.
+  const slots = {};
+  async function make(k) {
+    const name = MESH[k];
+    let mesh;
+    if (k === "hoodie") { mesh = tmpl; if (name) mpu.hoodie = await newHoodie(mesh, base, name); else mesh.geometry = glbGeo; }
+    else {
+      mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), undefined); mesh.name = `Hoodie_${k}`;
+      mesh.bind(tmpl.skeleton, tmpl.bindMatrix); mesh.position.copy(tmpl.position); mesh.quaternion.copy(tmpl.quaternion); mesh.scale.copy(tmpl.scale);
+      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+      mpu[k] = await newHoodie(mesh, base, name);
+    }
+    mesh.material = cottonMaterial(app.renderer, base, k === "hoodie" ? mpu.hoodie : mpu[k], name || "hoodie"); mesh.material.shadowSide = THREE.FrontSide;   // only the outside casts: the lining must not shade the outside where the two lie close together
+    let cloth = null;
+    if (quality.cloth !== false) {
+      cloth = new ClothProxy(mesh, capsules, { iterations: (quality.clothIterations ?? 4) + 1, substeps: 1 });
+      if (app.character?.body && !new URLSearchParams(location.search).has("nobodycollide")) cloth.useBody(app.character.body, meshes.Jeans);
+      injectOffsets(mesh.material, cloth.uniforms);
+      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      injectOffsets(depth, cloth.uniforms);
+      mesh.customDepthMaterial = depth;
+      mesh.material.needsUpdate = true;
+    }
+    const size = new GarmentSize(mesh);
+    // ArmClearance was tuned to the earlier hoodie; on the newer meshes it pushed the sleeve off the arm and opened the armpit, so it stays with the old mesh
+    const clear = k === "hoodie" && !name && !new URLSearchParams(location.search).has("noclear") ? new ArmClearance(app, mesh) : null;
+    // r1: the body tie stays only where the hem rests on the jeans; arm positions have their own corrections
+    const arms = name === "hoodie_r1" && !new URLSearchParams(location.search).has("noarms") ? await loadArmShape(app, mesh, `${base}/hoodie_r1_arms.bin`) : null;
+    if (mesh.geometry.attributes.anc && !new URLSearchParams(location.search).has("notie")) tieToBody(mesh, isNew(name));
+    return { kind: k, name, mesh, cloth, size, clear, arms };
   }
-  const size = hoodie ? new GarmentSize(hoodie) : null;
-  // ArmClearance was tuned to the earlier hoodie; on this one it pushed the sleeve off the arm and opened the armpit, so it stays with the old mesh
-  const clear = hoodie && !HOODIE && !new URLSearchParams(location.search).has("noclear") ? new ArmClearance(app, hoodie) : null;
-  // r1: the body tie stays only where the hem rests on the jeans; arm positions have their own corrections
-  const arms = hoodie && HOODIE === "hoodie_r1" && !new URLSearchParams(location.search).has("noarms") ? await loadArmShape(app, hoodie, `${base}/hoodie_r1_arms.bin`) : null;
-  if (hoodie?.geometry.attributes.anc && !new URLSearchParams(location.search).has("notie")) tieToBody(hoodie);
-  return {
-    root, meshes, hoodie, cloth, capsules, size, clear, arms,
+  const want = new Map();
+  const slot = (k) => { if (!want.has(k)) { const p = make(k).then((s) => (slots[k] = s)); p.catch(() => want.delete(k)); want.set(k, p); } return want.get(k); };
+
+  const g = {
+    root, meshes, capsules, kind: null, hoodie: null, cloth: null, size: null, clear: null, arms: null, slots,
+    prepare: slot,                                   // load a garment without showing it
+    // show this garment: the one before is taken off the figure, its drag let go and its cloth stopped (kept loaded for coming back)
+    async use(k) {
+      const s = await slot(k);
+      if (g.kind === k) return s;
+      const prev = g.kind && slots[g.kind];
+      if (prev) { if (prev.cloth) prev.cloth.grabs.length = 0; prev.mesh.removeFromParent(); }
+      if (!s.mesh.parent) parent.add(s.mesh);
+      Object.assign(g, { kind: k, hoodie: s.mesh, cloth: s.cloth, size: s.size, clear: s.clear, arms: s.arms });
+      s.cloth?.reshape?.();
+      maxAnisotropy(s.mesh, app.renderer);
+      return s;
+    },
     update(dt) {
       for (const c of capsules) c.update();
-      size?.update(dt);
-      cloth?.update(dt);
-      clear?.update();
-      arms?.update();
+      g.size?.update(dt);
+      g.cloth?.update(dt);
+      g.clear?.update();
+      g.arms?.update();
     },
   };
+  tmpl.removeFromParent();
+  app.scene.add(root);
+  await g.use(kind);
+  maxAnisotropy(root, app.renderer);
+  return g;
 }

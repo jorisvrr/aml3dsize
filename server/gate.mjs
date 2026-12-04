@@ -2,7 +2,14 @@
 // - The password is checked server-side against process.env.DEMO_PASSWORD (exact, case-sensitive).
 // - Success sets an HttpOnly session cookie without Expires/Max-Age, so it lasts for the browser session.
 // - Every other route (pages, model, textures, images) requires that cookie.
+// Routes: /password is the entry page; / goes to /password (signed out) or the first product (signed in); every product has its own
+// page (/black-hoodie, /grey-hoodie, ...). After the password, the visitor goes back to the product page they asked for, else /black-hoodie.
 import crypto from "node:crypto";
+import fs from "node:fs";
+
+// the product pages: the ids in web/src/products.json (also listed in web/middleware.js and web/vercel.json for Vercel)
+export const PRODUCT_PATHS = JSON.parse(fs.readFileSync(new URL("../web/src/products.json", import.meta.url), "utf8")).products.map((p) => `/${p.id}`);
+export const HOME = PRODUCT_PATHS[0];
 
 const SESSION_MS = 8 * 3600_000; // a login ends after 8 hours, also when the browser restores its old session
 const MAX_ATTEMPTS = 12; // per IP per window
@@ -21,22 +28,24 @@ function parseCookies(header = "") {
   return out;
 }
 
-function safeNext(next) {
-  // only same-origin absolute paths, never protocol-relative or the gate itself
-  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  if (next.startsWith("/enter")) return "/";
-  return next;
+export function safeNext(next) {
+  // only one of this site's own product pages (with its query, e.g. ?debug); anything else (other sites, //host, \\, the entry page) -> the first product
+  if (typeof next !== "string" || next.length > 512 || /[\\\s\u0000-\u001f]/.test(next)) return HOME;
+  let u; try { u = new URL(next, "http://local"); } catch { return HOME; }
+  if (u.origin !== "http://local" || !next.startsWith("/") || next.startsWith("//")) return HOME;
+  return PRODUCT_PATHS.includes(u.pathname.replace(/\/+$/, "")) ? u.pathname.replace(/\/+$/, "") + u.search : HOME;
 }
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-export function gatePage({ next = "/", error = "" } = {}) {
+export function gatePage({ next = HOME, error = "" } = {}) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>À Main Levée · Private preview</title>
@@ -64,8 +73,8 @@ export function gatePage({ next = "/", error = "" } = {}) {
 <main>
   <p class="mark">À MAIN LEVÉE</p>
   <p class="sub">Private preview</p>
-  <form method="post" action="/enter" autocomplete="off">
-    <input type="hidden" name="next" value="${escapeHtml(next)}">
+  <form method="post" action="/password" autocomplete="off">
+    ${next === HOME ? "" : `<input type="hidden" name="next" value="${escapeHtml(next)}">`}
     <label for="pw">Password</label>
     <input id="pw" name="password" type="password" placeholder="Password" required autofocus
       autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="err"${error ? ' aria-invalid="true"' : ""}>
@@ -137,7 +146,9 @@ export function createGate({ password = process.env.DEMO_PASSWORD, cookie: COOKI
   async function handle(req, res) {
     const url = new URL(req.url, "http://local");
     const authed = valid(parseCookies(req.headers.cookie)[COOKIE]);
-    if (url.pathname === "/enter") {
+    const go = (to) => { res.writeHead(303, { Location: to, "Cache-Control": "no-store" }); res.end(); return true; };
+    if (url.pathname === "/enter") return go(`/password${url.search}`);           // the entry page's earlier address
+    if (url.pathname === "/password") {
       if (req.method === "POST") {
         const ip = req.socket.remoteAddress || "?";
         if (limited(ip)) {
@@ -151,7 +162,7 @@ export function createGate({ password = process.env.DEMO_PASSWORD, cookie: COOKI
           send(res, 413, gatePage({ error: "Request too large." }));
           return true;
         }
-        const next = safeNext(form.get("next"));
+        const next = safeNext(form.get("next") ?? HOME);
         const ok = crypto.timingSafeEqual(sha256(form.get("password") ?? ""), expected);
         if (!ok) {
           send(res, 401, gatePage({ next, error: "That password is not correct." }));
@@ -166,23 +177,19 @@ export function createGate({ password = process.env.DEMO_PASSWORD, cookie: COOKI
         res.end();
         return true;
       }
-      if (authed) {
-        res.writeHead(303, { Location: safeNext(url.searchParams.get("next")), "Cache-Control": "no-store" });
-        res.end();
-        return true;
-      }
-      send(res, 200, gatePage({ next: safeNext(url.searchParams.get("next")) }));
+      if (authed) return go(safeNext(url.searchParams.get("next") ?? HOME));      // already signed in: no password page
+      send(res, 200, gatePage({ next: safeNext(url.searchParams.get("next") ?? HOME) }));
       return true;
     }
+    if (url.pathname === "/") return go(authed ? `${HOME}${url.search}` : "/password");
     if (authed) return false;
     const wantsHtml = (req.headers.accept || "").includes("text/html") || req.headers["sec-fetch-dest"] === "document";
     if (req.method === "GET" && wantsHtml) {
-      res.writeHead(303, { Location: `/enter?next=${encodeURIComponent(url.pathname + url.search)}`, "Cache-Control": "no-store" });
-      res.end();
-    } else {
-      res.writeHead(401, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
-      res.end("Password required.");
+      const back = safeNext(url.pathname + url.search);
+      return go(back === HOME && !PRODUCT_PATHS.includes(url.pathname) ? "/password" : `/password?next=${encodeURIComponent(back)}`);
     }
+    res.writeHead(401, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+    res.end("Password required.");
     return true;
   }
 

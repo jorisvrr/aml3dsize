@@ -10,6 +10,8 @@ const CAPS = [
   ["chest", "Spine1", "Neck", 1.0, true, "body"],
   ["neck", "Neck", "Head", 1.0, true, "body"],
   ["head", "Head", "HeadTop_End", 1.0, true, "body"],
+  ["shoulder_L", "LeftShoulder", "LeftArm", 1.0, true, "body"],
+  ["shoulder_R", "RightShoulder", "RightArm", 1.0, true, "body"],
   ["upper_L", "LeftArm", "LeftForeArm", 1.0, true, "arm"],
   ["upper_R", "RightArm", "RightForeArm", 1.0, true, "arm"],
   ["fore_L", "LeftForeArm", "LeftHand", 1.0, true, "arm"],

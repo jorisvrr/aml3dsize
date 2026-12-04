@@ -1,5 +1,7 @@
 # Sizing phase: approximate visual fit preview
 
+Updated 4 Dec 2026: the cloth solver now caps fabric stretch, and small sizes ride up instead of stretching. See [SIZING-AUDIT.md](SIZING-AUDIT.md) for the full check, numbers and pictures; the "Measured along the cloth" table below is from before that fix.
+
 Not an official À Main Levée product. Not personalised sizing. The page says "Approximate visual fit preview".
 
 ## Controls
@@ -27,7 +29,7 @@ Shoulder 64 + 2/3 d, hem join 58 + d, hem rib 52 + d, armhole depth 30.5 + 0.9k,
 The flat pattern is identical on every body. Hanging back length is about 5 % above the chart, because the heavy fabric sags in the model (the approved M does the same, 71.9).
 
 ## Limits
-- Very tight combinations stretch more than real cotton would (XS up to 63 cm chest on 200 cm broad).
+- (Fixed 4 Dec) Very tight combinations used to stretch more than real cotton would; now capped (not a hard limit: see SIZING-AUDIT section 5a), and the page says a size may fit tightly, based on estimated body measurements. It never says a size is too small.
 - Broad, from 185 cm up, sizes XS and S: dark patches on the back of the hood where layers cross, and a small skin speck on the shoulder in XS.
 - A few other combinations (for example 200 average S) have tiny rough spots at the hood edge.
 - At 200 cm the head touches the top of the picture at the starting camera.

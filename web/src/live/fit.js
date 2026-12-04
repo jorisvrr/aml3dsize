@@ -1,4 +1,4 @@
-// Approximate visual fit preview: the visitor's height and build, and any hoodie size, on that body.
+// Approximate visual fit preview: the visitor's height and build, and any size of the garment on show (hoodie, T-shirt, long sleeve), on that body.
 //   body     every bone has its own scale in the T-pose (legs, arms, torso, head, girth differ), so anatomy stays believable; the rig,
 //            the idle and the relaxed hands are untouched. Nothing is scaled as a whole.
 //   hoodie   every size is the same sewing pattern redrawn to that size's own measurements, hung on each body with a cloth solver
@@ -10,18 +10,26 @@ import * as THREE from "three";
 const KEY = (h, b, s) => (h === null ? `orig_${s}` : `${h}_${b}_${s}`);
 
 export class Fit {
-  constructor(app, base) { this.app = app; this.base = `${base}/fit`; this.cache = new Map(); this.state = { h: null, build: "average", size: "M" }; this.want = 0; this.fig = null; this.raw = { hips: new THREE.Vector3(), L: new THREE.Quaternion(), R: new THREE.Quaternion(), on: false }; }
+  // one Fit per garment (its own mesh and drapes); the body (bone scales, hips and arms) is one for all of them, so a garment switch keeps it
+  constructor(app, base, dir = "fit", mesh = null) {
+    this.app = app; this.base = `${base}/${dir}`; this.mesh = mesh; this.cache = new Map(); this.state = { h: null, build: "average", size: "M" }; this.want = 0;
+    this.B = app.fitBody ||= { fig: null, raw: { hips: new THREE.Vector3(), L: new THREE.Quaternion(), R: new THREE.Quaternion(), on: false } };
+  }
 
-  get hoodie() { return this.app.garment.hoodie; }
+  get hoodie() { return this.mesh || this.app.garment.hoodie; }
+  get fig() { return this.B.fig; }
+  set fig(v) { this.B.fig = v; }
+  get raw() { return this.B.raw; }
 
   async load() {
     if (this.ready) return this.ready;
     return (this.ready = (async () => {
       const bin = (f) => fetch(`${this.base}/${f}.bin`).then((r) => { if (!r.ok) throw new Error(`${f}.bin ${r.status}`); return r.arrayBuffer(); });
+      this.Q = await fetch(`${this.base}/quality.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
       const [j, buf, cb] = await Promise.all([fetch(`${this.base}/figs.json`).then((r) => { if (!r.ok) throw new Error(`figs.json ${r.status}`); return r.json(); }), bin("map"), bin("contact")]);
       const n = new Uint32Array(buf, 0, 1)[0], man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = (k, T) => new T(buf, 4 + n + man[k][0], man[k][1]);
       this.J = j; this.map = { n: man.n, m: man.m, XA: at("XA", Float32Array), F: at("F", Uint16Array), LT: at("LT", Uint16Array), LW: at("LW", Uint16Array), grp: at("grp", Uint32Array), rep: at("rep", Uint32Array), sb: at("sb", Uint8Array) };
-      const g = this.hoodie.geometry; if (g.attributes.position.count !== man.m) throw new Error("fit data does not belong to this hoodie");
+      const g = this.hoodie.geometry; if (g.attributes.position.count !== man.m) throw new Error("fit data does not belong to this garment mesh");
       this.o = { pos: g.attributes.position.array.slice(), nor: g.attributes.normal.array.slice(), col: g.attributes.color.array.slice() }; for (const k of ["anc", "ancN", "ancI", "ancW"]) if (g.attributes[k]) this.o[k] = g.attributes[k].array.slice(); this.o.si = g.attributes.skinIndex.array.slice(); this.o.sw = g.attributes.skinWeight.array.slice();
       const cn = new Uint32Array(cb, 0, 1)[0], cm = JSON.parse(new TextDecoder().decode(new Uint8Array(cb, 4, cn))), ca = (k, T) => new T(cb, 4 + cn + cm[k][0], cm[k][1]);
       this.con = { ids: ca("ids", Uint32Array), nor: ca("nor", Int8Array), piece: ca("piece", Uint8Array), order: cm.order }; if (this.app.garment.meshes.Jeans.geometry.attributes.position.count !== cm.n) throw new Error("contact data does not belong to these jeans");
@@ -31,12 +39,14 @@ export class Fit {
 
   // ---- body ------------------------------------------------------------------------------------------------------------------
   prepareBody() {
+    if (this.B.sk) { Object.assign(this, { ix: this.B.ix, sk: this.B.sk, bones: this.B.bones, caps: this.B.caps }); return; }   // made by the garment shown first (figs.json is the same for all)
     const j = this.J, sks = new Set(); this.app.scene.traverse((o) => { if (o.isSkinnedMesh) sks.add(o.skeleton); });
     this.ix = Object.fromEntries(j.bones.map((b, i) => [b, i])); this.sk = [...sks].map((s) => ({ s, inv: s.boneInverses.map((m) => m.clone()) }));
     for (const k of this.sk) { k.s.boneInverses = k.s.boneInverses.map((m) => m.clone()); k.R = k.inv.map((m) => new THREE.Matrix4().extractRotation(m.clone().invert())); }
     const B = this.app.character.bones, main = this.sk.find((k) => k.s === this.app.character.skeleton);
     this.bones = j.bones.filter((b) => B[b]).map((name) => { const i = main.s.bones.findIndex((x) => x.name === name), p = B[name].parent, pi = p?.isBone ? main.s.bones.findIndex((x) => x.name === p.name) : -1; return { name, b: B[name], t0: B[name].position.clone(), pn: pi >= 0 ? p.name : null, pR: pi >= 0 ? main.R[pi] : null, R: i >= 0 ? main.R[i] : null }; });
     this.caps = this.app.garment.capsules.map((c) => ({ c, r: c.r }));
+    Object.assign(this.B, { ix: this.ix, sk: this.sk, bones: this.bones, caps: this.caps });
   }
 
   scaleOf(name) { const i = this.ix[name]; return i === undefined || !this.fig ? null : this.fig.S[i]; }
@@ -53,7 +63,7 @@ export class Fit {
       m.copy(k.R[i]).transpose().multiply(s.makeScale(v[0], v[1], v[2])).multiply(k.R[i]); k.s.boneInverses[i].premultiply(m);
     });
     for (const x of this.bones) { if (x.name === "Hips") continue; x.b.position.copy(x.t0); const v = x.pn && this.scaleOf(x.pn); if (v) { x.b.position.applyMatrix4(m.copy(x.pR)); x.b.position.set(x.b.position.x * v[0], x.b.position.y * v[1], x.b.position.z * v[2]).applyMatrix4(m.transpose()); } }
-    for (const { c, r } of this.caps) { const bone = { hips: "Spine", chest: "Spine2", neck: "Neck", head: "Head", hand_L: "LeftHand", hand_R: "RightHand", upper_L: "LeftArm", upper_R: "RightArm", fore_L: "LeftForeArm", fore_R: "RightForeArm", thigh_L: "LeftUpLeg", thigh_R: "RightUpLeg", shin_L: "LeftLeg", shin_R: "RightLeg" }[c.name], v = bone && this.scaleOf(bone); c.r = v ? r * (/upper|fore/.test(c.name) ? (v[1] + v[2]) / 2 : (v[0] + v[2]) / 2) : r; }
+    for (const { c, r } of this.caps) { const bone = { shoulder_L: "LeftShoulder", shoulder_R: "RightShoulder", hips: "Spine", chest: "Spine2", neck: "Neck", head: "Head", hand_L: "LeftHand", hand_R: "RightHand", upper_L: "LeftArm", upper_R: "RightArm", fore_L: "LeftForeArm", fore_R: "RightForeArm", thigh_L: "LeftUpLeg", thigh_R: "RightUpLeg", shin_L: "LeftLeg", shin_R: "RightLeg" }[c.name], v = bone && this.scaleOf(bone); c.r = v ? r * (/upper|fore/.test(c.name) ? (v[1] + v[2]) / 2 : (v[0] + v[2]) / 2) : r; }
     if (!fig && this.raw.on) { this.restore(); this.raw.on = false; }
   }
 
@@ -150,13 +160,24 @@ export class Fit {
   }
 
   async set(next) {
+    this.app.input?.cancel?.();                                  // a new body or size: any drag in progress is let go first
     Object.assign(this.state, next); const { h, build, size } = this.state, id = ++this.want;
-    if (h === null && size === "M" && !this.ready) return true;           // the approved version, nothing to load
+    if (h === null && size === "M" && !this.ready && !this.B.fig) return true;           // the approved version, nothing to load
     await this.load();
     const fig = h === null ? null : this.figure(h, build), keys = h === null ? (size === "M" ? [] : [KEY(null, build, size)]) : fig.f < 1e-6 ? [KEY(fig.lo, build, size)] : fig.f > 1 - 1e-6 ? [KEY(fig.hi, build, size)] : [KEY(fig.lo, build, size), KEY(fig.hi, build, size)];
     const D = await Promise.all(keys.map((k) => this.drape(k))); if (id !== this.want) return false;      // a newer choice was made meanwhile
     this.setBody(fig); if (!D.length) this.original(); else this.apply(D, fig, keys.length > 1 ? fig.f : 0);
     this.afterShape(); return true;
+  }
+
+  // what the solver reported for this body and size (quality.json, see work/sizing/quality.py); between two solved heights the worse one
+  note() {
+    const { h, build, size } = this.state; if (!this.Q || (h === null && size === "M")) return "";
+    const H = this.J?.heights || [], k = h === null ? -1 : Math.min(H.length - 2, Math.max(0, Math.floor((h - H[0]) / (H[1] - H[0])))), keys = h === null ? [KEY(null, build, size)] : [KEY(H[k], build, size), KEY(H[k + 1], build, size)].filter((x, i) => { const f = (h - H[k]) / (H[1] - H[0]); return i === 0 ? f < 1 - 1e-6 : f > 1e-6; });
+    const rank = { ok: 0, tight: 1, limit: 2, unreliable: 3 }, worst = keys.map((x) => this.Q[x]?.s || "ok").sort((x, y) => rank[y] - rank[x])[0];
+    // Body girths, sleeve, shoulder and rib sizes are estimates, so the page never says a size is too small; it only warns.
+    const T = "May fit tightly — based on estimated body measurements";
+    return { ok: "", tight: T + ".", limit: T + ". The preview can't show this combination reliably.", unreliable: T + ". The preview can't show this combination reliably." }[worst] || "";
   }
 
   original() { const g = this.hoodie.geometry, a = g.attributes; a.skinIndex.array.set(this.o.si); a.skinWeight.array.set(this.o.sw); a.skinIndex.needsUpdate = a.skinWeight.needsUpdate = true; a.position.array.set(this.o.pos); a.normal.array.set(this.o.nor); a.color.array.set(this.o.col); for (const k of ["anc", "ancN", "ancI", "ancW"]) if (a[k]) a[k].array.set(this.o[k]); for (const k of ["position", "normal", "color", "anc", "ancN", "ancI", "ancW"]) if (a[k]) a[k].needsUpdate = true; this.X = null; }
@@ -231,5 +252,5 @@ export class Fit {
     for (let k = 0; k < grp.length; k++) { const c = s.get(rep[k]), i = grp[k]; W[i * 3] = c[0] / c[3]; W[i * 3 + 1] = c[1] / c[3]; W[i * 3 + 2] = c[2] / c[3]; }
   }
 
-  afterShape() { this.app.garment.cloth?.reshape?.(); }
+  afterShape() { (this.cloth || this.app.garment.cloth)?.reshape?.(); }
 }

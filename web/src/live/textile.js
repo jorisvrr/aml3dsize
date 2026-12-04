@@ -8,6 +8,14 @@
 import * as THREE from "three";
 import { OU, OCC_PARS, on as liveShadow } from "./contact.js";
 
+// every picture this material uses has arrived. One that failed is asked for again (a fresh request in its place), and this attempt
+// fails, so the page can offer "Try again" and the next attempt really loads it.
+let retries = 0;
+export function texturesReady(m) {
+  const slots = [[m, "map"], ...Object.values(m.userData?.u || {}).map((x) => [x, "value"])].filter(([o, k]) => o?.[k]?.isTexture && o[k].userData?.ready);
+  return Promise.all(slots.map(([o, k]) => o[k].userData.ready.catch((e) => { const t = o[k], u0 = t.userData.url.split("?")[0], n = loadTex(`${u0}?retry=${++retries}`, t.userData.opts, t.userData.renderer); /* a new address: the browser keeps a failed picture for its old one */ for (const [o2, k2] of slots) if (o2[k2] === t) o2[k2] = n; if (m.map === n) m.needsUpdate = true; throw e; })));
+}
+
 export function addPatch(material, key, fn) {
   const ud = material.userData;
   ud.patches = ud.patches || {};
@@ -20,7 +28,9 @@ export function addPatch(material, key, fn) {
 const cache = new Map();
 export function loadTex(url, { srgb = false, repeat = true, flipY = true } = {}, renderer) {
   if (cache.has(url)) return cache.get(url);
-  const t = new THREE.TextureLoader().load(url);
+  let ok, bad; const ready = new Promise((a, b) => { ok = a; bad = b; }); ready.catch(() => {});
+  const t = new THREE.TextureLoader().load(url, () => ok(), undefined, () => { cache.delete(url); bad(new Error(`${url} did not load`)); });
+  t.userData.ready = ready; t.userData.url = url; t.userData.opts = { srgb, repeat, flipY }; t.userData.renderer = renderer;                       // resolves once the picture is there (garment switch: nothing is shown untextured)
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.flipY = flipY;
@@ -57,6 +67,7 @@ void stitches( vec2 uv ) {
   cNear *= on; cHole = cNear * exp( -sq( length( vec2( ( 0.5 - abs( ph ) ) * uTh.x, cSide ) ) / ( uTh.y * 1.1 ) ) ); }
 `;
 const AO = `#include <aomap_fragment>
+  reflectedLight.indirectSpecular = clamp( reflectedLight.indirectSpecular, 0.0, 64.0 );   // on some GPUs one channel of the environment reflection comes out NaN / negative on single pixels (a black dot on light cloth)
   float fAo = mix( 1.0, vC.b, AO_K * uAo );
   reflectedLight.indirectDiffuse *= fAo; reflectedLight.indirectSpecular *= fAo * fAo;
   reflectedLight.directDiffuse *= mix( 1.0, fAo, 0.55 ); reflectedLight.directSpecular *= fAo;
@@ -78,16 +89,19 @@ function fitted(renderer, base, g) {
   return { tRelief: { value: L(`${g}_relief`, o) }, tStitch: { value: L(small() ? `${g}_stitch_2k` : `${g}_stitch`, o) }, map: L(g === "jeans" ? "jeans_base_r2" : `${g}_base`, { ...o, srgb: true }) };
 }
 
+const R1 = (name) => name === "hoodie_r1" || /^(tee|ls)_r/.test(name);   // the build_r hoodie and the collection garments made the same way
 export function cottonMaterial(renderer, base, mpu, name = "hoodie") {
   const { map, ...f } = fitted(renderer, base, name), L = (n, o) => loadTex(`${base}/tex/${n}.webp`, o, renderer);
-  const m = new THREE.MeshPhysicalMaterial({ name: "AML_Cotton", map, color: name === "hoodie_r1" ? new THREE.Color(0.104, 0.104, 0.105) : new THREE.Color(0.125, 0.125, 0.125), roughness: 1, metalness: 0, specularIntensity: 0.35, sheen: 0.1, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.12, 0.12, 0.122), envMapIntensity: 1 });
+  const m = new THREE.MeshPhysicalMaterial({ name: "AML_Cotton", map, color: R1(name) ? new THREE.Color(0.104, 0.104, 0.105) : new THREE.Color(0.125, 0.125, 0.125), roughness: 1, metalness: 0, specularIntensity: 0.35, sheen: 0.1, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.12, 0.12, 0.122), envMapIntensity: 1 });
   const u = m.userData.u = {
-    ...f, tJersey: { value: L("tile_jersey") }, tRib: { value: L("tile_rib") }, tLoop: { value: L("tile_loop") }, tDet: { value: L(name === "hoodie_r1" && NEW ? "detail_cotton2" : "detail_cotton") }, tFar: { value: L("detail_cotton_far") }, uCm: { value: 0.146 }, uNor: { value: 0.8 }, uRough: { value: 0.35 }, uFr: { value: 0.075 }, uDet: { value: name === "hoodie_r1" && NEW ? 1.5 : 0.36 }, uWear: { value: name === "hoodie_r1" ? 0.55 : 0 }, uFar: { value: 2.6 },
+    ...f, tJersey: { value: L("tile_jersey") }, tRib: { value: L("tile_rib") }, tLoop: { value: L("tile_loop") }, tDet: { value: L(R1(name) && NEW ? "detail_cotton2" : "detail_cotton") }, tFar: { value: L("detail_cotton_far") }, uCm: { value: 0.146 }, uNor: { value: 0.8 }, uRough: { value: 0.35 }, uFr: { value: 0.075 }, uDet: { value: name === "hoodie_r1" && NEW ? 1.5 : 0.36 }, uWear: { value: name === "hoodie_r1" ? 0.55 : 0 }, uFar: { value: 2.6 },
     tBack: { value: L("print_back", { repeat: false }) }, tChest: { value: L("print_chest", { repeat: false }) },
-    uM: { value: mpu }, uInk: { value: new THREE.Color(0.60, 0.592, 0.565) }, uThread: { value: new THREE.Color(0.030, 0.0296, 0.030) }, uTh: { value: new THREE.Vector2(0.0026, 0.00026) },
+    // collection garments: up to four prints placed in the sewing pattern (setPrints)
+    uPA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1, 0, 0, 1)) }, uPB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 1, 0, 0)) },
+    uM: { value: mpu, base }, uInk: { value: new THREE.Color(0.60, 0.592, 0.565) }, uThread: { value: new THREE.Color(0.030, 0.0296, 0.030) }, uTh: { value: new THREE.Vector2(0.0026, 0.00026) },
     uAo: { value: 1 }, uTone: { value: 1.0 }, uYarn: { value: 0.55 }, uRelief: { value: 1.0 }, uStitch: { value: 0.9 },
   };
-  const N = name === "hoodie_r1" && NEW; lab("C", u, m);
+  const N = R1(name) && NEW; lab("C", u, m); m.userData.renderer = renderer;
   addPatch(m, "cottonV", VERT(true));
   addPatch(m, "cotton", (sh) => {
     Object.assign(sh.uniforms, u, OU);
@@ -95,9 +109,15 @@ export function cottonMaterial(renderer, base, mpu, name = "hoodie") {
       .replace("#include <common>", `#include <common>
 #define AO_K 0.85
 ${COMMON}
-uniform sampler2D tJersey, tRib, tLoop, tBack, tChest, tDet, tFar; uniform vec3 uInk; uniform float uDet, uWear, uFar, uCm, uNor, uRough, uFr; varying vec2 vPr; vec2 cGx, cGy; float cRib, cInk, cVar, cWear, cRo = 0.0; vec3 cYarn, cDet;
+uniform sampler2D tJersey, tRib, tLoop, tBack, tChest, tDet, tFar; uniform vec4 uPA[ 4 ], uPB[ 4 ]; uniform vec3 uInk; uniform float uDet, uWear, uFar, uCm, uNor, uRough, uFr; varying vec2 vPr; vec2 cGx, cGy; float cRib, cInk, cVar, cWear, cRo = 0.0; vec3 cYarn, cDet;
 float ink( sampler2D t, vec2 p ) { float f = textureGrad( t, clamp( p, 0.0, 1.0 ), cGx, cGy ).r, w = clamp( ( abs( dFdx( f ) ) + abs( dFdy( f ) ) ) * 0.75, 0.02, 0.5 ); vec2 q = step( vec2( 0.002 ), p ) * step( p, vec2( 0.998 ) );
-  return q.x * q.y * smoothstep( 0.5 - w, 0.5 + w, f ); }`)
+  return q.x * q.y * smoothstep( 0.5 - w, 0.5 + w, f ); }
+// a print placed in the pattern: uPA = ( panel base, centre x, top y, width ) in metres, uPB = ( height / width, mirror, on, artwork 0 | 1 )
+// (the material's two print textures; the 16 texture units of a phone leave no room for more)
+float slot( vec4 A, vec4 B ) {
+  if ( B.z < 0.5 || abs( vPr.x - A.x ) > 1.0 ) return 0.0;
+  vec2 p = vec2( B.y * ( vPr.x - A.x - A.y ) / A.w + 0.5, 1.0 - ( 1.0 - vPr.y - A.z ) / ( - A.w * B.x ) ); vec2 gx = cGx, gy = cGy; cGx = vec2( B.y * gx.x / A.w, gx.y / ( A.w * B.x ) ); cGy = vec2( B.y * gy.x / A.w, gy.y / ( A.w * B.x ) );
+  float i = B.w < 0.5 ? ink( tChest, p ) : ink( tBack, p ); cGx = gx; cGy = gy; return i; }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
   cM = vT * uM; cPx = 0.5 * ( length( dFdx( cM ) ) + length( dFdy( cM ) ) ); cFade = 1.0 - smoothstep( 0.00012, 0.00042, cPx );   // yarns as small as a pixel fade instead of sparkling
   cRib = smoothstep( 0.4, 0.6, vC.r ); cRel = texture2D( tRelief, vMapUv ).rgb; stitches( vMapUv );
@@ -117,7 +137,8 @@ ${N ? `  // supplied jersey: knit columns upright, one column 0.77 mm; its own t
   diffuseColor.rgb *= 1.0 - 0.10 * cHole;
   diffuseColor.rgb *= 1.0 - 0.22 * cNear * exp( -sq( cSide / ( uTh.y * 2.4 ) ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, uThread, cThread );
-  cGx = dFdx( vPr ); cGy = dFdy( vPr ); { float iA = ink( tChest, vPr - vec2( 10.0, 0.0 ) ), iB = ink( tBack, vPr ); cInk = vPr.x > 5.0 ? iA : iB; if ( dot( cGx, cGx ) + dot( cGy, cGy ) > 0.02 ) cInk = 0.0; }
+  cGx = dFdx( vPr ); cGy = dFdy( vPr ); if ( vPr.x < 15.0 ) { float iA = ink( tChest, vPr - vec2( 10.0, 0.0 ) ), iB = ink( tBack, vPr ); cInk = vPr.x > 5.0 ? iA : iB; if ( dot( cGx, cGx ) + dot( cGy, cGy ) > 0.02 ) cInk = 0.0; }
+  else { cInk = max( max( slot( uPA[ 0 ], uPB[ 0 ] ), slot( uPA[ 1 ], uPB[ 1 ] ) ), max( slot( uPA[ 2 ], uPB[ 2 ] ), slot( uPA[ 3 ], uPB[ 3 ] ) ) ); if ( dot( cGx, cGx ) + dot( cGy, cGy ) > 0.0004 ) cInk = 0.0; }
   cInk *= clamp( 0.955 + 0.8 * tone, 0.0, 1.0 );                                       // the ink sits on the yarns, a little fabric shows between them
   diffuseColor.rgb = mix( diffuseColor.rgb, uInk * ( 1.0 + 0.35 * tone ), cInk );`)
       .replace("#include <roughnessmap_fragment>", `float roughnessFactor = mix( clamp( cRel.b + cRo, 0.5, 1.0 ), 0.80, cInk );`)
@@ -128,6 +149,46 @@ ${N ? `  // supplied jersey: knit columns upright, one column 0.77 mm; its own t
       .replace("#include <aomap_fragment>", AO);
   });
   return m;
+}
+
+// Colourways of the same cotton material (same mesh, same prints): only colours and wash change. "black" is the approved look, unchanged.
+// "grey": heather grey fleece with a white print (from the supplied product photos; colours matched by eye, not measured).
+export const LOOKS = {
+  black: { color: [0.104, 0.104, 0.105], sheen: [0.12, 0.12, 0.122], ink: [0.60, 0.592, 0.565], thread: [0.030, 0.0296, 0.030], wear: 0.55 },
+  green: { color: [0.0626, 0.2766, 0.186], sheen: [0.10, 0.16, 0.14], ink: [1.35, 0.50, 0.005], thread: [0.020, 0.090, 0.060], wear: 0.35 },   // deep green, golden-orange print (three-product picture + green back picture)
+  grey: { color: [2.55, 2.55, 2.53], sheen: [0.45, 0.45, 0.45], ink: [1.0, 1.0, 0.99], thread: [0.30, 0.30, 0.30], wear: 0.10 },
+  // T-shirts and long sleeves (development preview, plain until the prints exist). Colours by eye from the product photos, not measured.
+  white: { color: [5.6, 5.6, 5.45], sheen: [0.55, 0.55, 0.54], ink: [0.55, 0.55, 0.55], thread: [0.80, 0.80, 0.78], wear: 0.0 },
+  blackJersey: { color: [0.085, 0.085, 0.088], sheen: [0.10, 0.10, 0.10], ink: [0.60, 0.60, 0.60], thread: [0.03, 0.03, 0.03], wear: 0.15 },
+  taupe: { color: [2.05, 1.62, 1.28], sheen: [0.32, 0.28, 0.24], ink: [0.35, 0.05, 0.05], thread: [0.45, 0.36, 0.28], wear: 0.05 },
+  blue: { color: [2.35, 3.05, 3.85], sheen: [0.35, 0.40, 0.46], ink: [0.35, 0.05, 0.05], thread: [0.55, 0.68, 0.82], wear: 0.05 },
+  // final colourways, measured against the original AML product photos (source/collection/references): flat, evenly lit areas of the
+  // front, compared with the same area of the browser picture (web/scripts/colour-match.mjs). Ink: the print colour in the same photos.
+  // Measured: flat front patch, same place in the browser picture; the approved black hoodie renders ~10 % darker than its own photo in this
+  // light, so every colour is matched to that same ratio (all products stay consistent with the approved one). Rounds: colour-match.py.
+  frost: { color: [3.40, 4.54, 9.80], sheen: [0.40, 0.45, 0.55], ink: [0.130, 0.0039, 0.0052], thread: [0.62, 0.72, 0.92], wear: 0.05 },      // Washed Frost, ink burgundy
+  portabella: { color: [1.77, 1.18, 1.08], sheen: [0.30, 0.25, 0.24], ink: [0.07, 0.006, 0.005], thread: [0.40, 0.31, 0.28], wear: 0.05 },   // Washed Portabella
+  opticWhite: { color: [12.1, 12.5, 12.7], sheen: [0.55, 0.55, 0.55], ink: [0.45, 0.45, 0.45], thread: [0.85, 0.85, 0.85], wear: 0.0 },     // Optic White
+  jetBlack: { color: [0.101, 0.096, 0.096], sheen: [0.10, 0.10, 0.10], ink: [0.30, 0.30, 0.30], thread: [0.03, 0.03, 0.03], wear: 0.05 },   // Jet Black
+};
+// Prints of one product on a collection garment: [{ art, panel: "F" | "B" | "SL" | "SR", cx, top, width (m, size-M pattern), mirror }], at most
+// two different artworks (the material's two print textures). art = a print file in /live/tex (white artwork on black, as print_chest /
+// print_back). The hoodie keeps its own fixed prints (its own coordinates; this is not used for it).
+const PANEL = { F: 20, B: 30, SL: 40, SR: 50 }, ASPECT = { print_chest: 1008 / 1512, print_back: 1206 / 1848 };
+export function setPrints(m, prints = []) {
+  const u = m?.userData?.u; if (!u) return false; const base = u.uM.base, arts = [...new Set(prints.map((p) => p.art))].slice(0, 2);
+  arts.forEach((a, i) => { (i ? u.tBack : u.tChest).value = loadTex(`${base}/tex/${a}.webp`, { repeat: false }, m.userData.renderer); });
+  for (let i = 0; i < 4; i++) {
+    const p = prints[i], A = u.uPA.value[i], B = u.uPB.value[i];
+    if (!p || !arts.includes(p.art)) { B.z = 0; continue; }
+    A.set(PANEL[p.panel], p.cx, p.top, p.width); B.set(p.aspect || ASPECT[p.art] || 1, p.mirror ? -1 : 1, 1, arts.indexOf(p.art));
+  }
+  return true;
+}
+
+export function setLook(m, name) {
+  const L = LOOKS[name]; if (!L || !m?.userData?.u) return false; const u = m.userData.u;
+  m.color.setRGB(...L.color); m.sheenColor.setRGB(...L.sheen); u.uInk.value.setRGB(...L.ink); u.uThread.value.setRGB(...L.thread); u.uWear.value = L.wear; lab("C", u, m); return true;
 }
 
 export function denimMaterial(renderer, base, mpu) {

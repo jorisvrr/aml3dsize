@@ -1,0 +1,12 @@
+// T-pose -> Standing Idle (0 s) in 25 steps: mannequin + jeans points, for the cloth solver.  node body-dump.mjs <out.json>
+import fs from "node:fs"; import { browser, fresh } from "./hand-lib.mjs"; const b = await browser(), p = await fresh(b, "garment=old&idle=standing&nocloth&noface", [600, 600]);
+const r = await p.evaluate(() => { const { a, T, B, sk, at, run } = window.H; at(0); run(30); const V = new T.Vector3(), e = (x) => { const u = new Uint8Array(x.buffer); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+  const bones = sk.skeleton.bones, set = new Set(bones), end = bones.map((o) => [o.position.clone(), o.quaternion.clone(), o.scale.clone()]);
+  const bind = bones.map((o, i) => sk.skeleton.boneInverses[i].clone().invert()); const root = sk.matrixWorld.clone();
+  const loc = bones.map((o, i) => { const j = bones.indexOf(o.parent), m = j >= 0 ? sk.skeleton.boneInverses[j].clone().multiply(bind[i]) : o.parent.matrixWorld.clone().invert().multiply(root).multiply(sk.bindMatrixInverse.clone().invert().invert()).multiply(bind[i]); const P = new T.Vector3(), Q = new T.Quaternion(), S = new T.Vector3(); m.decompose(P, Q, S); return [P, Q, S]; });
+  const jeans = Object.entries(a.garment.meshes).find(([n]) => n.startsWith("Jeans"))[1], jb = jeans.skeleton.bones, same = jb.every((x) => set.has(x));
+  const get = (j) => { const n = j.geometry.attributes.position.count, P = new Float32Array(n * 3); j.skeleton.update(); for (let i = 0; i < n; i++) { j.getVertexPosition(i, V); V.applyMatrix4(j.matrixWorld); P.set([V.x, V.y, V.z], i * 3); } return e(P); };
+  const steps = [], N = 24; let st = null; for (let k = 0; k <= N; k++) { const f = k / N; bones.forEach((o, i) => { o.position.lerpVectors(loc[i][0], end[i][0], f); o.quaternion.copy(loc[i][1]).slerp(end[i][1], f); o.scale.lerpVectors(loc[i][2], end[i][2], f); }); L_up(); const J = jb === bones || same; if (!J) { for (const x of jb) { const s = bones.find((y) => y.name === x.name); if (s) { x.matrixWorld.copy(s.matrixWorld); } } } steps.push({ body: get(sk), jeans: get(jeans) }); }
+  function L_up() { a.character.root.updateMatrixWorld(true); }
+  return { same, steps, idx: { body: e(new Uint32Array(sk.geometry.index.array)), jeans: e(new Uint32Array(jeans.geometry.index.array)) } }; });
+console.log("same bones", r.same); delete r.same; fs.writeFileSync(process.argv[2], JSON.stringify(r)); await b.close();

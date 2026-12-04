@@ -1,0 +1,388 @@
+{
+  "_note": "Hoodie prices from the client brief; T-shirt and long-sleeve names, prices, colours and fabric from the original AML product pages (4 Dec 2026). Not official AML product pages. Charts: black hoodie from the AML size guide; grey hoodie assumed the same cut; T-shirts from the Oversized T-Shirt chart (no XS column, no own Château chart); long sleeves from the Oversized Cropped Long Sleeve chart. thumb: front flat lay (T-shirts and long sleeves cut from the AML product pages, hoodies from the generated draft sheet). prints: placement in metres of the size-M pattern (see docs/COLLECTION.md); missing artwork = no print. sizes3d: sizes that exist in 3D.",
+  "products": [
+    {
+      "id": "black-hoodie",
+      "title": "AML / Nolita Tiger ‘Washed Black Hoodie’",
+      "short": "Washed Black Hoodie",
+      "price": "$160",
+      "garment": "hoodie",
+      "look": "black",
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Oversized Hoodies",
+      "desc": "An oversized style, made from 100% organic 470gsm heavyweight french terry cotton, <u>designed to run large</u>. Size down for a more fitted look.",
+      "guide": {
+        "Chest": [
+          "57 cm",
+          "61 cm",
+          "65 cm",
+          "68 cm",
+          "71 cm",
+          "73 cm"
+        ],
+        "Length": [
+          "66 cm",
+          "67.5 cm",
+          "68.5 cm",
+          "70 cm",
+          "71.5 cm",
+          "72.5 cm"
+        ],
+        "Rec": [
+          "5'0\"–5'4\"",
+          "5'5\"–5'7\"",
+          "5'8\"–5'10\"",
+          "5'11\"–6'0\"",
+          "6'1\"–6'3\"",
+          "6'4\"–6'8\""
+        ]
+      },
+      "thumb": "/page/thumbs/black-hoodie.webp",
+      "prints": []
+    },
+    {
+      "id": "grey-hoodie",
+      "title": "AML / Tiger ‘Heather Grey Hoodie’",
+      "short": "Heather Grey Hoodie",
+      "price": "$160",
+      "garment": "hoodie",
+      "look": "grey",
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Oversized Hoodies",
+      "desc": "An oversized style, made from 100% organic 470gsm heavyweight french terry cotton, <u>designed to run large</u>. Size down for a more fitted look.",
+      "guide": {
+        "Chest": [
+          "57 cm",
+          "61 cm",
+          "65 cm",
+          "68 cm",
+          "71 cm",
+          "73 cm"
+        ],
+        "Length": [
+          "66 cm",
+          "67.5 cm",
+          "68.5 cm",
+          "70 cm",
+          "71.5 cm",
+          "72.5 cm"
+        ],
+        "Rec": [
+          "5'0\"–5'4\"",
+          "5'5\"–5'7\"",
+          "5'8\"–5'10\"",
+          "5'11\"–6'0\"",
+          "6'1\"–6'3\"",
+          "6'4\"–6'8\""
+        ]
+      },
+      "thumb": "/page/thumbs/grey-hoodie.webp",
+      "prints": []
+    },
+    {
+      "id": "green-hoodie",
+      "title": "AML / Nolita Tiger ‘Green’ Hoodie",
+      "short": "Green Hoodie",
+      "price": "",
+      "garment": "hoodie",
+      "look": "green",
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Oversized Hoodies",
+      "desc": "Same cut, fabric and chart as the black hoodie (assumed: no own chart or text supplied). Deep green with the Nolita tiger in golden orange on the chest and back.",
+      "guide": {
+        "Chest": [
+          "57 cm",
+          "61 cm",
+          "65 cm",
+          "68 cm",
+          "71 cm",
+          "73 cm"
+        ],
+        "Length": [
+          "66 cm",
+          "67.5 cm",
+          "68.5 cm",
+          "70 cm",
+          "71.5 cm",
+          "72.5 cm"
+        ],
+        "Rec": [
+          "5'0\"–5'4\"",
+          "5'5\"–5'7\"",
+          "5'8\"–5'10\"",
+          "5'11\"–6'0\"",
+          "6'1\"–6'3\"",
+          "6'4\"–6'8\""
+        ]
+      },
+      "thumb": "/page/thumbs/green-hoodie.webp",
+      "prints": []
+    },
+    {
+      "id": "taupe-tshirt",
+      "title": "AML / Château Levée ‘Washed Portabella’ Boxy T-Shirt",
+      "short": "Château Levée Boxy T-Shirt",
+      "price": "$90",
+      "garment": "tee",
+      "look": "portabella",
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Oversized T-Shirt",
+      "desc": "Oversized boxy style, 300 gsm. European made garment, 100% organic cotton jersey. Château Levée screen print front. The chart shown is the one supplied for the Oversized T-Shirt; no separate Château chart was supplied, and no XS measurements.",
+      "guide": {
+        "Chest": [
+          "—",
+          "57 cm",
+          "61 cm",
+          "65 cm",
+          "68.5 cm",
+          "71 cm"
+        ],
+        "Length": [
+          "—",
+          "75 cm",
+          "77.5 cm",
+          "78.5 cm",
+          "80 cm",
+          "81 cm"
+        ]
+      },
+      "thumb": "/page/thumbs/taupe-tshirt.webp",
+      "prints": []
+    },
+    {
+      "id": "blue-tshirt",
+      "title": "AML / Nolita Tiger ‘Washed Frost’ Oversized T-Shirt",
+      "short": "Nolita Tiger Oversized T-Shirt",
+      "price": "$90",
+      "garment": "tee",
+      "look": "frost",
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Oversized T-Shirt",
+      "desc": "Oversized style, 260 gsm. European made garment, 100% organic cotton jersey. Nolita Tiger outline screen print front and back. No XS measurements were supplied with the chart.",
+      "guide": {
+        "Chest": [
+          "—",
+          "57 cm",
+          "61 cm",
+          "65 cm",
+          "68.5 cm",
+          "71 cm"
+        ],
+        "Length": [
+          "—",
+          "75 cm",
+          "77.5 cm",
+          "78.5 cm",
+          "80 cm",
+          "81 cm"
+        ]
+      },
+      "thumb": "/page/thumbs/blue-tshirt.webp",
+      "prints": [
+        {
+          "art": "print_chest",
+          "panel": "F",
+          "cx": 0.147,
+          "top": -0.21,
+          "width": 0.185
+        },
+        {
+          "art": "print_back",
+          "panel": "B",
+          "cx": 0,
+          "top": -0.13,
+          "width": 0.475,
+          "mirror": true
+        }
+      ]
+    },
+    {
+      "id": "white-longsleeve",
+      "title": "AML / Nolita Tiger Skeleton ‘Optic White’ Long Sleeve",
+      "short": "Nolita Tiger Skeleton Long Sleeve, Optic White",
+      "price": "$110",
+      "garment": "longsleeve",
+      "look": "opticWhite",
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Oversized Cropped Long Sleeve",
+      "desc": "Oversized style, 260 gsm, rib cuffs. European made garment, 100% organic cotton jersey. Nolita skeleton tiger screen print front and sleeves. Chart text: “An oversized jersey, made from 100% organic cotton, designed to run large. We recommend sizing down for a more true to size look.”",
+      "guide": {
+        "Chest": [
+          "53.5 cm",
+          "57 cm",
+          "61 cm",
+          "65 cm",
+          "68.5 cm",
+          "72.5 cm"
+        ],
+        "Length": [
+          "63.5 cm",
+          "66 cm",
+          "68.5 cm",
+          "71 cm",
+          "73.5 cm",
+          "76 cm"
+        ],
+        "Sleeve L": [
+          "58.5 cm",
+          "58.5 cm",
+          "59 cm",
+          "59 cm",
+          "59 cm",
+          "60 cm"
+        ]
+      },
+      "thumb": "/page/thumbs/white-longsleeve.webp",
+      "prints": []
+    },
+    {
+      "id": "black-longsleeve",
+      "title": "AML / Nolita Tiger Skeleton ‘Jet Black’ Long Sleeve",
+      "short": "Nolita Tiger Skeleton Long Sleeve, Jet Black",
+      "price": "$110",
+      "garment": "longsleeve",
+      "look": "jetBlack",
+      "sizes": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "XS",
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Oversized Cropped Long Sleeve",
+      "desc": "Oversized style, 260 gsm, rib cuffs. European made garment, 100% organic cotton jersey. Nolita skeleton tiger screen print front and sleeves. Chart text: “An oversized jersey, made from 100% organic cotton, designed to run large. We recommend sizing down for a more true to size look.”",
+      "guide": {
+        "Chest": [
+          "53.5 cm",
+          "57 cm",
+          "61 cm",
+          "65 cm",
+          "68.5 cm",
+          "72.5 cm"
+        ],
+        "Length": [
+          "63.5 cm",
+          "66 cm",
+          "68.5 cm",
+          "71 cm",
+          "73.5 cm",
+          "76 cm"
+        ],
+        "Sleeve L": [
+          "58.5 cm",
+          "58.5 cm",
+          "59 cm",
+          "59 cm",
+          "59 cm",
+          "60 cm"
+        ]
+      },
+      "thumb": "/page/thumbs/black-longsleeve.webp",
+      "prints": []
+    }
+  ]
+}

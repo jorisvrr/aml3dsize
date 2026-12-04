@@ -1,0 +1,8 @@
+// bone matrices of dragged-arm poses (both arms), idle and release, so the hoodie can be checked away from the browser
+import fs from "node:fs"; import { browser, fresh } from "./hand-lib.mjs"; const out = {}; const b = await browser(); const T_ = { fwd: [.1, -.05, .5], up: [.45, .25, .12], side: [.5, 0, 0], cross: [-.2, -.1, .4], back: [.2, -.4, -.3] };
+const jobs = []; for (const n of Object.keys(T_)) for (const s of ["L", "R", "LR"]) jobs.push([n + "_" + s, s.split(""), T_[n]]);
+const p = await fresh(b, "nocloth");
+const get = () => p.evaluate(() => { const { a, T, W } = window.H; const h = a.garment.hoodie; return { bones: h.skeleton.bones.map((x) => x.name), M: h.skeleton.bones.map((x, i) => new T.Matrix4().multiplyMatrices(x.matrixWorld, h.skeleton.boneInverses[i]).toArray()), hand: ["L", "R"].map((s) => W((s === "L" ? "Left" : "Right") + "Hand").toArray()), goal: window.G } });
+for (const [n, s, f] of jobs) { await p.evaluate(({ s, f }) => { const { at, run, drag } = window.H; at(0); run(60); window.R = drag(s, f, 150); }, { s, f }); out[n] = await get(); await p.evaluate(() => { window.R(); window.H.run(40); }); if (n === "fwd_L") out.release_mid = await get(); await p.evaluate(() => window.H.run(260)); if (n === "fwd_L" || n === "up_LR") out["release_" + n] = await get(); }
+for (const t of [0, 1, 2, 3, 4, 5, 6, 7, 8]) { await p.evaluate((t) => { window.H.at(t); window.H.run(3); }, t); out["idle_" + t] = await get(); }
+fs.writeFileSync("../../build_r/arms2.json", JSON.stringify(out)); const d = (n) => out[n].hand.map((h) => h.map((v) => +v.toFixed(2)).join(",")).join(" | "); for (const n of Object.keys(out)) console.log(n.padEnd(14), d(n)); await b.close();

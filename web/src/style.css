@@ -23,13 +23,29 @@ svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColo
 .title-block h1, .price { font: 400 20px/1.2 "Bebas Neue", "Arial Narrow", sans-serif; letter-spacing: 0; margin: 0; }
 .media { min-width: 0; }
 .stage { position: relative; width: 100%; aspect-ratio: .8; overflow: hidden; background: #f5f5f5; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.stage .loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--mute); font-size: 12px; }
+.veil { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; align-content: center; gap: 14px; background: #fff; opacity: 0; visibility: hidden; transition: opacity .32s ease, visibility 0s linear .32s; }
+.veil.on { opacity: 1; visibility: visible; transition: opacity .22s ease, visibility 0s; }
+.veil-tiger { width: 84px; height: auto; animation: veil-pulse 1.4s ease-in-out infinite; pointer-events: none; }
+@keyframes veil-pulse { 0%, 100% { opacity: .9; } 50% { opacity: .45; } }
+.veil .loading { margin: 0; min-height: 15px; color: var(--mute); font-size: 12px; }
+.veil-fail { margin: 0; display: grid; gap: 10px; justify-items: center; font-size: 13px; }
+.veil-fail[hidden] { display: none; }
+.veil.failed .veil-tiger { animation: none; opacity: .25; }
+.veil-fail button { height: 36px; padding: 0 18px; border: 0; background: #222; color: #fff; font: inherit; cursor: pointer; }
 .scene { position: absolute; inset: 0; }
 .scene canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .5s ease; touch-action: pan-y; }
 .stage.live .scene canvas { opacity: 1; }
-.hint3d { position: absolute; right: 9px; bottom: 9px; pointer-events: none; z-index: 1; }
+.hint3d { all: unset; position: absolute; right: 3px; bottom: 3px; z-index: 1; width: 30px; height: 30px; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hint3d img { display: block; pointer-events: none; }
+.hint3d:focus-visible { outline: 1px solid #000; outline-offset: -2px; }
+.cards { transition: opacity .22s ease; }
+.cards.fading { opacity: 0; transition-duration: .18s; }
+.card.picked { outline: 1px solid #000; outline-offset: -1px; }
 .photo-note { margin: 6px 0 0; font-size: 12px; color: var(--mute); text-align: center; }
 .photo-note:empty { display: none; }
+.gesture.fit-disclaimer { color: #444; }      /* the fit-preview note: small text, but clearly readable (darker than the other hints) */
+.buy .fit-disclaimer { margin: -4px 0 0; }
+.chart-source { margin: 6px 0 10px; }
 
 .buy { display: grid; gap: 14px; padding: 20px 0 10px; }
 .select { position: relative; }
@@ -103,6 +119,10 @@ button.row[aria-expanded="true"] .chev svg { transform: rotate(180deg); }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
 .card { aspect-ratio: .8; background: #f5f5f5; overflow: hidden; }
 .card img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.card-btn { all: unset; box-sizing: border-box; display: flex; justify-content: center; align-items: flex-end; width: 100%; height: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+span.card-btn { cursor: default; }
+.card-btn:focus-visible { outline: 1px solid #000; outline-offset: -1px; }
+.card-name { padding: 8px; font: 400 10px/1.35 var(--sans); letter-spacing: .04em; color: #8a8a8a; }   /* until the flat lay from the original photos is supplied */
 @media (min-width: 640px) { .cards { grid-template-columns: repeat(4, 1fr); } }
 
 @media (max-width: 359px) { .site .right { gap: 11px; } .logo img { width: 90px; height: auto; } }
@@ -142,4 +162,4 @@ button.row[aria-expanded="true"] .chev svg { transform: rotate(180deg); }
   .credits { padding-top: 30px; }
   .credits p { font-size: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .chev svg, .scene canvas { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .chev svg, .scene canvas { transition: none; } .veil-tiger { animation: none; opacity: .8; } .veil, .veil.on, .cards, .cards.fading { transition-duration: .08s; } }

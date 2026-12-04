@@ -8,7 +8,8 @@ import { createRenderer, createStudio } from "./stage.js";
 import { OrbitRig } from "./camera.js";
 import { loadCharacter } from "./character.js";
 import { Input } from "./input.js";
-import { loadGarment, HOODIE } from "./garment.js";
+import { loadGarment, HOODIE, KIND, fitDir } from "./garment.js";
+import { setLook, setPrints, texturesReady } from "./textile.js";
 import { ArmIK } from "./ik.js";
 import { HandPose, POSE, shapeHands, loadCuffs, bakeCuffs } from "./hands.js";
 import { shapeFace, on as faceOn } from "./face.js";
@@ -16,6 +17,7 @@ import { loadRoom } from "./size.js";
 import { Contact } from "./contact.js";
 import { Picker } from "./picker.js";
 import { Fit } from "./fit.js";
+import { Perf, perfOn } from "./perf.js";
 
 export function detectQuality() {
   const params = new URLSearchParams(location.search);
@@ -23,13 +25,17 @@ export function detectQuality() {
   const mobile = params.has("mobile") || (coarse && Math.min(screen.width, screen.height) < 820);
   const cloth = !params.has("nocloth");
   return mobile
-    ? { name: "mobile", pixelRatio: 3, minRatio: 2, msaa: true, shadowSize: 1024, cloth, clothIterations: 3 }
+    // phones: at most 2 pixels per CSS pixel (measured, 4 Dec 2026: ratio 3 with 4x MSAA cost 2.5x the GPU time of ratio 2, for detail a phone
+    // screen hardly shows); the adaptive step may go down to 1.5 when a phone still cannot keep up
+    ? { name: "mobile", pixelRatio: 2, minRatio: 1.5, msaa: true, shadowSize: 1024, cloth, clothIterations: 3 }
     : { name: "desktop", pixelRatio: 2, minRatio: 1.5, msaa: true, shadowSize: 2048, cloth, clothIterations: 4 };
 }
 
 export class LiveScene {
-  constructor(host, { base = "/live", onProgress } = {}) {
+  constructor(host, { base = "/live", onProgress, kind = KIND, view = null } = {}) {
     this.host = host;
+    this.kind = kind;
+    this.view0 = view;
     this.base = base;
     this.onProgress = onProgress;
     this.quality = detectQuality();
@@ -44,6 +50,10 @@ export class LiveScene {
     this.last = performance.now();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
+    // nothing is drawn or simulated while the viewer is scrolled out of sight (the page's text below the model), as for a hidden tab
+    this.visible = true;
+    this.io = new IntersectionObserver((e) => { this.visible = e.some((x) => x.isIntersecting); if (this.visible) this.last = performance.now(); }, { threshold: 0 });
+    this.io.observe(host);
     this.resize();
     this.loop = this.loop.bind(this);
   }
@@ -65,10 +75,10 @@ export class LiveScene {
     app.character = await loadCharacter(`${this.base}/character_fashion.glb`, this.scene);
     if (faceOn()) app.face = await shapeFace(app.character, this.base);   // ?noface: the head before, for comparison
     track(0.45);
-    app.garment = await loadGarment(app, "aml_hoodie", this.quality, `${this.base}/outfit.glb`);
-    if (!HOODIE) await loadRoom(app.garment.hoodie, this.base);   // room.bin and cuffs.bin belong to the earlier hoodie mesh only
+    app.garment = await loadGarment(app, "aml_hoodie", this.quality, `${this.base}/outfit.glb`, this.kind);
+    if (!HOODIE && app.garment.slots.hoodie) await loadRoom(app.garment.slots.hoodie.mesh, this.base);   // room.bin and cuffs.bin belong to the earlier hoodie mesh only
     app.contact = new Contact(app);
-    app.fit = HOODIE === "hoodie_r1" && new URLSearchParams(location.search).get("sizes") !== "before" ? new Fit(app, this.base) : null;   // ?sizes=before: the earlier illustrative sizes
+    app.fit = this.fitFor(this.kind);
     track(0.9);
     app.hands = new URLSearchParams(location.search).has("nohands") ? null : new HandPose(app.character);   // ?nohands: the version before, for comparison only
     app.handPose = POSE;
@@ -76,20 +86,18 @@ export class LiveScene {
     app.ik.capsules = app.garment.capsules;
     app.picker = new Picker(app, this.canvas);
     app.input = new Input(app, this.canvas);
-    // framing: whole figure, three-quarter, slightly above the waist
-    this.orbit.yaw = this.orbit.goal.yaw = 0.3;
-    this.orbit.pitch = this.orbit.goal.pitch = 0.03;
-    this.orbit.dist = this.orbit.goal.dist = 2.35;                 // head to upper thigh; zoom out for the full figure
-    this.orbit.target.set(0, 1.36, 0);
-    this.orbit.goalTarget.set(0, 1.36, 0);
+    // framing: the page's start view for this product (the same values a reset goes back to); without one: whole figure, three-quarter
+    this.setView(this.view0 || { yaw: 0.3, pitch: 0.03, dist: 2.35, target: [0, 1.36, 0] });
     this.orbit.limits.distMax = 5.2;
-    if (app.hands) { this.step(1 / 60); if (!new URLSearchParams(location.search).has("noshape")) app.handShape = await shapeHands(app.character, this.base); app.cuffs = new URLSearchParams(location.search).has("nocuffs") || HOODIE ? null : await loadCuffs(app.garment.hoodie, this.base); app.bakeCuffs = bakeCuffs; }
+    if (app.hands) { this.step(1 / 60); if (!new URLSearchParams(location.search).has("noshape")) app.handShape = await shapeHands(app.character, this.base); app.cuffs = new URLSearchParams(location.search).has("nocuffs") || HOODIE || this.kind !== "hoodie" ? null : await loadCuffs(app.garment.hoodie, this.base); app.bakeCuffs = bakeCuffs; }
+    this.idle0 = app.character.idle;
     app.setIdle = (n) => { if (app.character.setIdle(n) && app.hands) app.hands = new HandPose(app.character); return app.character.idle; };
     // compile shaders and render one frame before revealing
     this.step(1 / 60);
     this.renderer.compile(this.scene, this.camera);
     this.render();
     app.ready = true;
+    if (perfOn()) this.perf = new Perf(this);   // ?perf: measurement panel (nothing otherwise)
     track(1);
     requestAnimationFrame(this.loop);
     return app;
@@ -98,6 +106,7 @@ export class LiveScene {
   step(dt) {
     const app = this.app;
     app.t += dt;
+    app.ik?.restore?.();                 // first the idle's arm as the IK found it, then (other bodies) the clip's own values win
     app.fit?.restore();
     app.character.mixer.update(dt);
     app.hands?.update();
@@ -132,6 +141,54 @@ export class LiveScene {
 
   setSize(size) { return this.setFit({ size }); }
 
+  // camera straight to a view (no glide, no leftover spin): { yaw, pitch, dist, target: [x, y, z] }
+  setView(v) {
+    const o = this.orbit; o.yaw = o.goal.yaw = v.yaw; o.pitch = o.goal.pitch = v.pitch; o.dist = o.goal.dist = v.dist;
+    o.target.set(...v.target); o.goalTarget.set(...v.target); o.vel.yaw = o.vel.pitch = 0; o.dragging = false; o.idleTime = 0; o.update(0);
+  }
+
+  // back to the first-load state of the viewer for this product: camera, arms, cloth, idle from its start. Body and size: the page
+  // sets them back to its own defaults (setFit), which also lets the cloth start again from the fitted shape.
+  reset(view = this.view0) {
+    const a = this.app; a.input?.cancel?.();
+    a.ik?.restore?.();                                      // the idle's own arm back before the arm solver lets go
+    for (const arm of Object.values(a.ik?.arms || {})) Object.assign(arm, { weight: 0, vel: 0, goal: 0, has: false, held: false, returning: false, wasBack: false, u: 0, uv: 0, aUp: null, aLo: null });
+    if (this.idle0 && a.character.idle !== this.idle0) a.setIdle(this.idle0);
+    const act = a.character.action; act.reset(); act.paused = false; act.timeScale = 1; act.play();
+    a.garment.cloth?.reshape?.();
+    if (view) this.setView(view);
+  }
+
+  // the size data of one garment (?sizes=before: the earlier illustrative sizes); one per garment, the body is shared between them
+  fitFor(kind) {
+    const dir = fitDir(kind), s = this.app.garment.slots[kind];
+    if (!dir || !s || new URLSearchParams(location.search).get("sizes") === "before") return null;
+    this.fits ||= {};
+    if (!this.fits[kind]) { this.fits[kind] = new Fit(this.app, this.base, dir, s.mesh); this.fits[kind].cloth = s.cloth; }
+    return this.fits[kind];
+  }
+
+  // another product, without reloading the page: { garment: "hoodie" | "tee" | "longsleeve", look, prints }, shown on the given body and size.
+  // Any drag is let go first. A newer choice made while one is still loading wins (the older one is dropped when it arrives).
+  // Another garment is loaded and fitted out of sight, then put on in one frame; the one before is taken off (kept loaded for coming back).
+  async setProduct(p, fit = null) {
+    const id = ++this.productWant, app = this.app; app.input?.cancel?.();
+    const s = await app.garment.prepare(p.garment); if (id !== this.productWant) return false;
+    const f = this.fitFor(p.garment);
+    if (fit) { if (f) { if (!(await f.set(fit))) return false; } else s.size.set(fit.size); }
+    if (id !== this.productWant) return false;
+    // colour, prints and every picture in place, and the shader compiled, before the garment is put on (never shown untextured)
+    setLook(s.mesh.material, p.look); setPrints(s.mesh.material, p.prints || []);
+    await texturesReady(s.mesh.material);
+    await this.renderer.compileAsync(s.mesh, this.camera, this.scene).catch(() => {});
+    if (id !== this.productWant) return false;
+    app.input?.cancel?.();
+    if (app.garment.kind !== p.garment) { await app.garment.use(p.garment); app.fit = f; this.kind = p.garment; }
+    app.product = p.id; return true;
+  }
+  productWant = 0;
+  fitNote() { return this.app.fit?.note?.() || ""; }
+
   render() {
     this.renderer.render(this.scene, this.camera);
   }
@@ -140,10 +197,16 @@ export class LiveScene {
   // Mode = 30 fps) does not get faster, so the full ratio comes straight back and stays.
   adapt(dt) {
     const a = this.app, pr = this.renderer.getPixelRatio(), min = Math.min(window.devicePixelRatio, this.quality.minRatio);
-    if (a.t < 3 || this.locked || new URLSearchParams(location.search).has("noadapt")) return;
+    if (a.t < 3 || new URLSearchParams(location.search).has("noadapt")) return;
+    if (this.locked) {   // last step, once: still under 32 fps at the lowest sharpness -> the room-light pass at a lower resolution (same light, softer)
+      this.slow2 = a.fps < 32 ? (this.slow2 || 0) + dt : 0;
+      if (this.slow2 > 2 && a.contact && a.contact.scale > 0.26) { a.contact.scale = 0.25; this.slow2 = -1e9; }
+      return;
+    }
     if (this.trial) {
       if ((this.trial.t += dt) < 1.2) return;
       if (a.fps < this.trial.fps * 1.12) { this.setPR(this.trial.pr); this.locked = true; }
+      else if (this.renderer.getPixelRatio() <= Math.min(window.devicePixelRatio, this.quality.minRatio)) this.locked = true;
       this.trial = null; this.slow = 0; return;
     }
     this.slow = a.fps < 45 ? (this.slow || 0) + dt : 0;
@@ -159,7 +222,7 @@ export class LiveScene {
     const now = performance.now();
     const dt = Math.min((now - this.last) / 1000, 1 / 20);
     this.last = now;
-    if (!document.hidden) {
+    if (!document.hidden && this.visible) {
       if (this.app.ready && this.app.frameMs.length > 30) this.adapt(dt);
       this.step(dt);
       this.render();

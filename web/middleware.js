@@ -3,25 +3,29 @@
 // DEMO_PASSWORD. If that variable is missing, nothing is served at all.
 export const config = { runtime: "edge" };
 
+// the product pages (the ids in src/products.json; also in vercel.json's rewrites); the first one is where a login lands by default
+const PRODUCT_PATHS = ["/black-hoodie", "/grey-hoodie", "/green-hoodie", "/taupe-tshirt", "/blue-tshirt", "/white-longsleeve", "/black-longsleeve"], HOME = PRODUCT_PATHS[0];
 const COOKIE = "aml_demo", SESSION_MS = 8 * 3600_000, MAX_ATTEMPTS = 12, WINDOW_MS = 60_000;
 const enc = new TextEncoder(), attempts = new Map();
 
 function safeNext(next) {
-  // only same-origin absolute paths, never protocol-relative or the gate itself
-  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  if (next.startsWith("/enter")) return "/";
-  return next;
+  // only one of this site's own product pages (with its query); anything else (other sites, //host, \\, the entry page) -> the first product
+  if (typeof next !== "string" || next.length > 512 || /[\\\s\u0000-\u001f]/.test(next)) return HOME;
+  let u; try { u = new URL(next, "http://local"); } catch { return HOME; }
+  if (u.origin !== "http://local" || !next.startsWith("/") || next.startsWith("//")) return HOME;
+  return PRODUCT_PATHS.includes(u.pathname.replace(/\/+$/, "")) ? u.pathname.replace(/\/+$/, "") + u.search : HOME;
 }
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-function gatePage({ next = "/", error = "" } = {}) {
+function gatePage({ next = HOME, error = "" } = {}) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>À Main Levée · Private preview</title>
@@ -49,8 +53,8 @@ function gatePage({ next = "/", error = "" } = {}) {
 <main>
   <p class="mark">À MAIN LEVÉE</p>
   <p class="sub">Private preview</p>
-  <form method="post" action="/enter" autocomplete="off">
-    <input type="hidden" name="next" value="${escapeHtml(next)}">
+  <form method="post" action="/password" autocomplete="off">
+    ${next === HOME ? "" : `<input type="hidden" name="next" value="${escapeHtml(next)}">`}
     <label for="pw">Password</label>
     <input id="pw" name="password" type="password" placeholder="Password" required autofocus
       autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="err"${error ? ' aria-invalid="true"' : ""}>
@@ -84,18 +88,21 @@ export default async function middleware(request) {
   const url = new URL(request.url);
   if (!process.env.DEMO_PASSWORD) return send(503, "Private preview: not available right now.", { "Content-Type": "text/plain; charset=utf-8" });
   const authed = await valid(cookieOf(request));
-  if (url.pathname === "/enter") {
+  if (url.pathname === "/enter") return redirect(`/password${url.search}`);           // the entry page's earlier address
+  if (url.pathname === "/password") {
     if (request.method === "POST") {
       if (limited((request.headers.get("x-forwarded-for") || "?").split(",")[0].trim())) return send(429, gatePage({ error: "Too many attempts. Wait a minute and try again." }), { "Retry-After": "60" });
       const text = await request.text(); if (text.length > 4096) return send(413, gatePage({ error: "Request too large." }));
-      const form = new URLSearchParams(text), next = safeNext(form.get("next"));
+      const form = new URLSearchParams(text), next = safeNext(form.get("next") ?? HOME);
       if (!same(await sha(form.get("password") ?? ""), await sha(process.env.DEMO_PASSWORD))) return send(401, gatePage({ next, error: "That password is not correct." }));
       return redirect(next, { "Set-Cookie": `${COOKIE}=${await issue()}; Path=/; HttpOnly; SameSite=Lax${url.protocol === "https:" ? "; Secure" : ""}` });
     }
-    return authed ? redirect(safeNext(url.searchParams.get("next"))) : send(200, gatePage({ next: safeNext(url.searchParams.get("next")) }));
+    const next = safeNext(url.searchParams.get("next") ?? HOME);
+    return authed ? redirect(next) : send(200, gatePage({ next }));                    // already signed in: no password page
   }
-  if (authed) return undefined;       // on to the file
+  if (url.pathname === "/") return redirect(authed ? `${HOME}${url.search}` : "/password");
+  if (authed) return undefined;       // on to the file (product pages: rewritten to index.html in vercel.json)
   const wantsHtml = (request.headers.get("accept") || "").includes("text/html") || request.headers.get("sec-fetch-dest") === "document";
-  if (request.method === "GET" && wantsHtml) return redirect(`/enter?next=${encodeURIComponent(url.pathname + url.search)}`);
+  if (request.method === "GET" && wantsHtml) { const back = safeNext(url.pathname + url.search); return redirect(back === HOME && !PRODUCT_PATHS.includes(url.pathname) ? "/password" : `/password?next=${encodeURIComponent(back)}`); }
   return send(401, "Password required.", { "Content-Type": "text/plain; charset=utf-8" });
 }

@@ -1,0 +1,3 @@
+// jeans and body in the bind pose, for build_r/jeans/fix.py
+import { browser, fresh } from "./hand-lib.mjs"; import fs from "node:fs";
+const b=await browser(),p=await fresh(b,"jeans=before");const r=await p.evaluate(()=>{const {a}=window.H;const j=a.garment.meshes.Jeans,bd=a.character.body,o={};const g=(m,k,w)=>{const x=m.geometry.attributes[k],f=[];for(let i=0;i<x.count;i++)for(let c=0;c<w;c++)f.push(x.getComponent(i,c));return f;};o.jp=g(j,"position",3);o.jn=g(j,"normal",3);o.jc=g(j,"color",4);o.ji=[...j.geometry.index.array];o.bp=g(bd,"position",3);o.bn=g(bd,"normal",3);o.bm=[bd.bindMatrix.elements,j.bindMatrix.elements];return o;});fs.writeFileSync(process.argv[2],JSON.stringify(r));await b.close();

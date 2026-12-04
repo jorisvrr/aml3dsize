@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { createGate } from "./gate.mjs";
+import { createGate, PRODUCT_PATHS } from "./gate.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web", "dist");
 const PORT = Number(process.env.PORT || 4173);
@@ -37,7 +37,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     let target = file;
-    if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) target = path.join(ROOT, "index.html");
+    if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+      // product pages are the one page (index.html), which picks the product from the address; anything else does not exist
+      if (!PRODUCT_PATHS.includes(rel.replace(/\/+$/, "").replace(/\/index\.html$/, ""))) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }).end("Not found."); return; }
+      target = path.join(ROOT, "index.html");
+    }
     const ext = path.extname(target).toLowerCase();
     const headers = {
       "Content-Type": TYPES[ext] || "application/octet-stream",

@@ -111,6 +111,9 @@ export class ClothProxy {
       if (r === "torso" && y > neckY - 0.08) a = 6e-6; // neckline / shoulders: hold the garment up
       this.region[c] = r;
       this.alpha[c] = a;
+      (this.lim ||= new Float32Array(np))[c] = a <= 6e-6 ? 0.018 : r === "hood" ? 0.045 : 0.055;
+      // sliding along the body: where the garment rests on the skin it can hardly slide (the skin is uneven under it), loose parts more
+      (this.slide ||= new Float32Array(np))[c] = a <= 6e-6 ? 0.006 : r === "torso" || r === "hem" ? 0.012 : 0.03;
     }
     // render mapping: each vertex follows up to 4 nearby particles (own cluster + neighbours), smooth falloff
     const pi = new Float32Array(n * 4), pw = new Float32Array(n * 4);
@@ -166,7 +169,9 @@ export class ClothProxy {
       const e = 4e-5; A[0] += e; A[3] += e; A[5] += e;
       const c0 = A[3] * A[5] - A[4] * A[4], c1 = A[2] * A[4] - A[1] * A[5], c2 = A[1] * A[4] - A[2] * A[3], det = A[0] * c0 + A[1] * c1 + A[2] * c2;
       b[0] = -(c0 * mx + c1 * my + c2 * mz) / det; b[1] = -(c1 * mx + (A[0] * A[5] - A[2] * A[2]) * my + (A[1] * A[2] - A[0] * A[4]) * mz) / det; b[2] = -(c2 * mx + (A[1] * A[2] - A[0] * A[4]) * my + (A[0] * A[3] - A[1] * A[1]) * mz) / det;
-      for (let k = 0; k < K; k++) { const o = (i * K + k) * 2; if (k < m) { const p = d[k][0]; t[o] = p; t[o + 1] = w[k] * (1 + b[0] * (rest[p * 3] - x - mx) + b[1] * (rest[p * 3 + 1] - y - my) + b[2] * (rest[p * 3 + 2] - z - mz)); } else { t[o] = c; t[o + 1] = 0; } }
+      // the tilt term may correct a weight but never turn it round or blow it up: no point is carried past its neighbours (into the body)
+      let sw = 0; const f = []; for (let k = 0; k < m; k++) { const p = d[k][0]; f[k] = w[k] * Math.min(1.6, Math.max(0.4, 1 + b[0] * (rest[p * 3] - x - mx) + b[1] * (rest[p * 3 + 1] - y - my) + b[2] * (rest[p * 3 + 2] - z - mz))); sw += f[k]; }
+      for (let k = 0; k < K; k++) { const o = (i * K + k) * 2; if (k < m) { t[o] = d[k][0]; t[o + 1] = f[k] / sw; } else { t[o] = c; t[o + 1] = 0; } }
     }
     this.mapTex = new THREE.DataTexture(t, W, H, THREE.RGBAFormat, THREE.FloatType); this.mapTex.needsUpdate = true;
   }
@@ -179,7 +184,7 @@ export class ClothProxy {
     const si = this.mesh.geometry.attributes.skinIndex, sw = this.mesh.geometry.attributes.skinWeight, acc = Array.from({ length: this.n }, () => new Map());
     for (let i = 0; i < pos.count; i++) { const m = acc[this.cl[i]]; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > 0) { const b = si.getComponent(i, k); m.set(b, (m.get(b) || 0) + w); } } }
     this.bi.fill(0); this.bw.fill(0); for (let c = 0; c < this.n; c++) { const top = [...acc[c].entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, e) => a + e[1], 0) || 1; top.forEach(([b, w], k) => { this.bi[c * 4 + k] = b; this.bw[c * 4 + k] = w / s; }); }
-    this.grabs.length = 0; this.v.fill(0); this.started = false;
+    this.grabs.length = 0; this.v.fill(0); this.started = false; this.roomDirty = true;
   }
 
   // skinned anchor positions (world): sum_k w_k * B_k * rest, B_k = bone.matrixWorld * boneInverse
@@ -226,16 +231,20 @@ export class ClothProxy {
     if (!(dt > 1e-4)) return;            // a zero time step would divide velocities by zero
     const t0 = performance.now();
     this.computeAnchors();
+    // the skin is only needed while something is pulled or still settling (at rest the cloth sits on the approved drape)
+    const busy = this.grabs.length > 0 || (this.stats.maxOffset || 0) > 4e-4; this.bodyOn = !!this.body && (busy || this.roomDirty);
+    if (this.bodyOn) { this.skinBody(); if (this.roomDirty) this.measureRoom(); }
     const n = this.n, x = this.x, p = this.p, v = this.v, a = this.a;
     if (!this.started) { x.set(a); p.set(a); this.started = true; }
-    const S = this.substeps, h = dt / S, maxPull = 0.15;
+    const S = this.substeps, h = dt / S, maxPull = 0.06;
     const damp = Math.exp(-6.0 * h);
     // grab targets: rubber band (soft limit) on the displacement from the grab start
     for (const gr of this.grabs) {
       gr.strength += ((gr.active ? 1 : 0) - gr.strength) * (1 - Math.exp(-(gr.active ? 14 : 8) * dt));
       _v.subVectors(gr.target, gr.start);
       const L = _v.length();
-      gr.eff = L > 1e-6 ? _v.multiplyScalar((maxPull * Math.tanh(L / maxPull)) / L).clone() : new THREE.Vector3();
+      const want = L > 1e-6 ? _v.multiplyScalar((maxPull * Math.tanh(L / maxPull)) / L) : _v.set(0, 0, 0);
+      if (!gr.eff) gr.eff = new THREE.Vector3(); gr.eff.lerp(want, 1 - Math.exp(-14 * dt));
     }
     this.grabs = this.grabs.filter((gr) => gr.active || gr.strength > 0.01);
     // target lengths follow the animated (skinned) shape: at rest the cloth matches the garment exactly and only
@@ -272,7 +281,9 @@ export class ClothProxy {
           }
         }
         this.collide();
+        if (this.bodyOn) { if (it === 0) this.findBody(p); this.collideBody(); }
       }
+      this.limit(); if (this.bodyOn) this.collideBody();
       for (let i = 0; i < n * 3; i++) {
         v[i] = ((p[i] - x[i]) / h) * damp;
         x[i] = p[i];
@@ -311,6 +322,80 @@ export class ClothProxy {
     }
   }
 
+  // The body itself (not the capsules): points on the skin of torso, shoulders and arms, moved with the skeleton every frame.
+  // The cloth may slide over the body but never below its skin (at most as close as the garment sits when standing, and 9 mm).
+  useBody(body, jeans) {
+    const pos = [], nor = [], bi = [], bw = [], parts = [], cell = 0.014;
+    for (const [mesh, re] of [[body, /^(Hips|Spine|Spine1|Spine2|Neck|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftForeArm|RightForeArm)$/], [jeans, /^(Hips|Spine|Spine1)$/]]) {
+      if (!mesh) continue; const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = mesh.skeleton.bones;
+      const keep = new Set(bones.map((b, i) => (re.test(b.name) ? i : -1)).filter((i) => i >= 0)), v = new THREE.Vector3(), nn = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(mesh.bindMatrix), seen = new Set(), start = pos.length / 3;
+      for (let i = 0; i < P.count; i++) {
+        let top = 0, tb = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > top) { top = w; tb = si.getComponent(i, k); } }
+        if (!keep.has(tb)) continue;
+        v.fromBufferAttribute(P, i).applyMatrix4(mesh.bindMatrix); const key = `${Math.floor(v.x / cell)},${Math.floor(v.y / cell)},${Math.floor(v.z / cell)}`; if (seen.has(key)) continue; seen.add(key);
+        nn.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); pos.push(v.x, v.y, v.z); nor.push(nn.x, nn.y, nn.z); for (let k = 0; k < 4; k++) { bi.push(si.getComponent(i, k)); bw.push(sw.getComponent(i, k)); }
+      }
+      parts.push({ mesh, start, end: pos.length / 3, M: bones.map(() => new THREE.Matrix4()) });
+    }
+    this.roomDirty = true; const m = pos.length / 3; this.body = { parts, m, p0: new Float32Array(pos), n0: new Float32Array(nor), bi: new Uint16Array(bi), bw: new Float32Array(bw), p: new Float32Array(m * 3), n: new Float32Array(m * 3), grid: new Map(), near: new Int32Array(this.n) };
+  }
+
+  // how much room the visible garment has above the skin, per cloth point (the closest of its own vertices); decides how far it may slide
+  measureRoom() {
+    const B = this.body; if (!B) return; const pos = this.mesh.geometry.attributes.position, v = new THREE.Vector3(), cell = 0.03, room = new Float32Array(this.n).fill(1);
+    for (let i = 0; i < pos.count; i += 1) {
+      v.fromBufferAttribute(pos, i); this.mesh.applyBoneTransform(i, v); v.applyMatrix4(this.mesh.matrixWorld);
+      const cx = Math.floor(v.x / cell), cy = Math.floor(v.y / cell), cz = Math.floor(v.z / cell); let best = -1, bd = 0.04 * 0.04;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) { const arr = B.grid.get((cx + dx + 512) * 1048576 + (cy + dy + 512) * 1024 + cz + dz + 512); if (arr) for (const j of arr) { const d = (B.p[j * 3] - v.x) ** 2 + (B.p[j * 3 + 1] - v.y) ** 2 + (B.p[j * 3 + 2] - v.z) ** 2; if (d < bd) { bd = d; best = j; } } }
+      if (best < 0) continue; const h = (v.x - B.p[best * 3]) * B.n[best * 3] + (v.y - B.p[best * 3 + 1]) * B.n[best * 3 + 1] + (v.z - B.p[best * 3 + 2]) * B.n[best * 3 + 2], c = this.cl[i]; room[c] = Math.min(room[c], Math.max(0, h));
+    }
+    for (let c = 0; c < this.n; c++) this.slide[c] = this.alpha[c] <= 6e-6 ? 0.006 : Math.min(0.03, 0.008 + 0.4 * room[c]);
+    this.roomDirty = false; this.stats.room = room;
+  }
+
+  skinBody() {
+    const B = this.body; if (!B) return; const g = B.grid, cell = 0.03; g.clear();
+    for (const part of B.parts) {
+      const sk = part.mesh.skeleton, bones = sk.bones, M = part.M; for (let b = 0; b < bones.length; b++) M[b].multiplyMatrices(bones[b].matrixWorld, sk.boneInverses[b]);
+      for (let i = part.start; i < part.end; i++) {
+        let x = 0, y = 0, z = 0, a = 0, c = 0, d = 0; const px = B.p0[i * 3], py = B.p0[i * 3 + 1], pz = B.p0[i * 3 + 2], qx = B.n0[i * 3], qy = B.n0[i * 3 + 1], qz = B.n0[i * 3 + 2];
+        for (let k = 0; k < 4; k++) { const w = B.bw[i * 4 + k]; if (!w) continue; const e = M[B.bi[i * 4 + k]].elements; x += w * (e[0] * px + e[4] * py + e[8] * pz + e[12]); y += w * (e[1] * px + e[5] * py + e[9] * pz + e[13]); z += w * (e[2] * px + e[6] * py + e[10] * pz + e[14]); a += w * (e[0] * qx + e[4] * qy + e[8] * qz); c += w * (e[1] * qx + e[5] * qy + e[9] * qz); d += w * (e[2] * qx + e[6] * qy + e[10] * qz); }
+        const l = Math.hypot(a, c, d) || 1; B.p[i * 3] = x; B.p[i * 3 + 1] = y; B.p[i * 3 + 2] = z; B.n[i * 3] = a / l; B.n[i * 3 + 1] = c / l; B.n[i * 3 + 2] = d / l;
+        const key = (Math.floor(x / cell) + 512) * 1048576 + (Math.floor(y / cell) + 512) * 1024 + Math.floor(z / cell) + 512; const arr = g.get(key); if (arr) arr.push(i); else g.set(key, [i]);
+      }
+    }
+  }
+
+  // nearest skin point of every cloth point (once per frame) and how much room the garment has there when standing
+  findBody(x) {
+    const B = this.body, cell = 0.03, a = this.a; if (!B) return; (B.clear ||= new Float32Array(this.n));
+    for (let c = 0; c < this.n; c++) {
+      const px = x[c * 3], py = x[c * 3 + 1], pz = x[c * 3 + 2], cx = Math.floor(px / cell), cy = Math.floor(py / cell), cz = Math.floor(pz / cell); let best = -1, bd = 0.045 * 0.045;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) { const arr = B.grid.get((cx + dx + 512) * 1048576 + (cy + dy + 512) * 1024 + cz + dz + 512); if (arr) for (const i of arr) { const d = (B.p[i * 3] - px) ** 2 + (B.p[i * 3 + 1] - py) ** 2 + (B.p[i * 3 + 2] - pz) ** 2; if (d < bd) { bd = d; best = i; } } }
+      B.near[c] = best; if (best < 0) continue;
+      const ra = (a[c * 3] - B.p[best * 3]) * B.n[best * 3] + (a[c * 3 + 1] - B.p[best * 3 + 1]) * B.n[best * 3 + 1] + (a[c * 3 + 2] - B.p[best * 3 + 2]) * B.n[best * 3 + 2];
+      B.clear[c] = ra - 0.001;       // never closer to the skin than where it rests
+    }
+  }
+
+  collideBody() {
+    const B = this.body, p = this.p; if (!B) return;
+    for (let c = 0; c < this.n; c++) {
+      const i = B.near[c]; if (i < 0) continue;
+      const nx = B.n[i * 3], ny = B.n[i * 3 + 1], nz = B.n[i * 3 + 2], d = (p[c * 3] - B.p[i * 3]) * nx + (p[c * 3 + 1] - B.p[i * 3 + 1]) * ny + (p[c * 3 + 2] - B.p[i * 3 + 2]) * nz, need = B.clear[c] - d;
+      if (need > 0 && d > -0.06) { p[c * 3] += nx * need; p[c * 3 + 1] += ny * need; p[c * 3 + 2] += nz * need; }
+      // the part of the move along the skin is limited
+      const a = this.a, ux = p[c * 3] - a[c * 3], uy = p[c * 3 + 1] - a[c * 3 + 1], uz = p[c * 3 + 2] - a[c * 3 + 2], un = ux * nx + uy * ny + uz * nz, tx = ux - un * nx, ty = uy - un * ny, tz = uz - un * nz, tl = Math.sqrt(tx * tx + ty * ty + tz * tz), S = this.slide[c];
+      if (tl > S) { const k = S / tl - 1; p[c * 3] += tx * k; p[c * 3 + 1] += ty * k; p[c * 3 + 2] += tz * k; }
+    }
+  }
+
+  // no point strays further than its limit from where the garment sits (neckline and shoulders hardly at all)
+  limit() {
+    const p = this.p, a = this.a, L = this.lim;
+    for (let c = 0; c < this.n; c++) { const dx = p[c * 3] - a[c * 3], dy = p[c * 3 + 1] - a[c * 3 + 1], dz = p[c * 3 + 2] - a[c * 3 + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > L[c]) { const k = L[c] / d; p[c * 3] = a[c * 3] + dx * k; p[c * 3 + 1] = a[c * 3 + 1] + dy * k; p[c * 3 + 2] = a[c * 3 + 2] + dz * k; } }
+  }
+
   collide() {
     const p = this.p;
     for (const cap of this.capsules) {
@@ -331,7 +416,7 @@ export class ClothProxy {
         ta = ta < 0 ? 0 : ta > 1 ? 1 : ta;
         const ex = qx - abx * ta, ey = qy - aby * ta, ez = qz - abz * ta;
         const ra = Math.sqrt(ex * ex + ey * ey + ez * ez) - 0.002;
-        const rr = Math.min(r, ra);
+        const rr = Math.min(ra, r + 0.05);
         if (rr > 0 && d2 < rr * rr && d2 > 1e-12) {
           const d = Math.sqrt(d2), k = (rr - d) / d;
           p[c * 3] += dx * k; p[c * 3 + 1] += dy * k; p[c * 3 + 2] += dz * k;

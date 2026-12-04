@@ -6,7 +6,7 @@ import { on as liveShadow, installSoftShadow } from "./contact.js";
 export const BG = new THREE.Color("#f1f0ee");
 
 export function createRenderer(canvas, quality) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.msaa, powerPreference: "high-performance", alpha: true, premultipliedAlpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.msaa && new URLSearchParams(location.search).get("msaa") !== "0", powerPreference: "high-performance", alpha: true, premultipliedAlpha: true });
   renderer.setClearColor(0x000000, 0);   // transparent: the page's own background shows (not tone-mapped)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
