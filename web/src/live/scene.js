@@ -8,13 +8,14 @@ import { createRenderer, createStudio } from "./stage.js";
 import { OrbitRig } from "./camera.js";
 import { loadCharacter } from "./character.js";
 import { Input } from "./input.js";
-import { loadGarment } from "./garment.js";
+import { loadGarment, HOODIE } from "./garment.js";
 import { ArmIK } from "./ik.js";
+import { HandPose, POSE, shapeHands, loadCuffs, bakeCuffs } from "./hands.js";
+import { shapeFace, on as faceOn } from "./face.js";
+import { loadRoom } from "./size.js";
+import { Contact } from "./contact.js";
 import { Picker } from "./picker.js";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { Fit } from "./fit.js";
 
 export function detectQuality() {
   const params = new URLSearchParams(location.search);
@@ -22,8 +23,8 @@ export function detectQuality() {
   const mobile = params.has("mobile") || (coarse && Math.min(screen.width, screen.height) < 820);
   const cloth = !params.has("nocloth");
   return mobile
-    ? { name: "mobile", pixelRatio: 1.75, msaa: true, shadowSize: 1024, cloth, clothIterations: 3, ao: false }
-    : { name: "desktop", pixelRatio: 2, msaa: true, shadowSize: 4096, cloth, clothIterations: 4, ao: !params.has("noao") };
+    ? { name: "mobile", pixelRatio: 3, minRatio: 2, msaa: true, shadowSize: 1024, cloth, clothIterations: 3 }
+    : { name: "desktop", pixelRatio: 2, minRatio: 1.5, msaa: true, shadowSize: 2048, cloth, clothIterations: 4 };
 }
 
 export class LiveScene {
@@ -39,7 +40,7 @@ export class LiveScene {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.05, 40);
     this.orbit = new OrbitRig(this.camera);
-    this.app = { quality: this.quality, scene: this.scene, camera: this.camera, renderer: this.renderer, orbit: this.orbit, ready: false, fps: 0, frameMs: [], t: 0 };
+    this.app = { THREE, quality: this.quality, scene: this.scene, camera: this.camera, renderer: this.renderer, orbit: this.orbit, ready: false, fps: 0, frameMs: [], t: 0 };
     this.last = performance.now();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -50,10 +51,6 @@ export class LiveScene {
   resize() {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false);
-    if (this.composer) {
-      this.composer.setPixelRatio(this.renderer.getPixelRatio());
-      this.composer.setSize(w, h);
-    }
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 0.75 ? 31 : 27;
     this.camera.updateProjectionMatrix();
@@ -66,36 +63,28 @@ export class LiveScene {
     app.studio = await createStudio(this.scene, this.renderer, this.quality, this.base);
     track(0.15);
     app.character = await loadCharacter(`${this.base}/character_fashion.glb`, this.scene);
+    if (faceOn()) app.face = await shapeFace(app.character, this.base);   // ?noface: the head before, for comparison
     track(0.45);
     app.garment = await loadGarment(app, "aml_hoodie", this.quality, `${this.base}/outfit.glb`);
+    if (!HOODIE) await loadRoom(app.garment.hoodie, this.base);   // room.bin and cuffs.bin belong to the earlier hoodie mesh only
+    app.contact = new Contact(app);
+    app.fit = HOODIE === "hoodie_r1" && new URLSearchParams(location.search).get("sizes") !== "before" ? new Fit(app, this.base) : null;   // ?sizes=before: the earlier illustrative sizes
     track(0.9);
+    app.hands = new URLSearchParams(location.search).has("nohands") ? null : new HandPose(app.character);   // ?nohands: the version before, for comparison only
+    app.handPose = POSE;
     app.ik = new ArmIK(app.character);
     app.ik.capsules = app.garment.capsules;
     app.picker = new Picker(app, this.canvas);
     app.input = new Input(app, this.canvas);
     // framing: whole figure, three-quarter, slightly above the waist
-    this.orbit.yaw = this.orbit.goal.yaw = 0.42;
+    this.orbit.yaw = this.orbit.goal.yaw = 0.3;
     this.orbit.pitch = this.orbit.goal.pitch = 0.03;
-    this.orbit.dist = this.orbit.goal.dist = this.camera.aspect < 0.75 ? 4.6 : 4.2;
-    this.orbit.target.set(0, 0.98, 0);
-    this.orbit.goalTarget.set(0, 0.98, 0);
+    this.orbit.dist = this.orbit.goal.dist = 2.35;                 // head to upper thigh; zoom out for the full figure
+    this.orbit.target.set(0, 1.36, 0);
+    this.orbit.goalTarget.set(0, 1.36, 0);
     this.orbit.limits.distMax = 5.2;
-    // ambient occlusion (GTAO) + MSAA through a half-float composer on desktop; tone mapping in the output pass
-    if (this.quality.ao) {
-      const w = this.host.clientWidth, h = this.host.clientHeight;
-      const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
-      this.composer = new EffectComposer(this.renderer, rt);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      const ao = new GTAOPass(this.scene, this.camera, w, h);
-      ao.output = GTAOPass.OUTPUT.Default;
-      ao.blendIntensity = 0.65;
-      ao.updateGtaoMaterial({ radius: 0.18, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 8, distanceFallOff: 1.0 });
-      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 8 });
-      this.composer.addPass(ao);
-      this.ao = ao;
-      this.composer.addPass(new OutputPass());
-      this.resize();
-    }
+    if (app.hands) { this.step(1 / 60); if (!new URLSearchParams(location.search).has("noshape")) app.handShape = await shapeHands(app.character, this.base); app.cuffs = new URLSearchParams(location.search).has("nocuffs") || HOODIE ? null : await loadCuffs(app.garment.hoodie, this.base); app.bakeCuffs = bakeCuffs; }
+    app.setIdle = (n) => { if (app.character.setIdle(n) && app.hands) app.hands = new HandPose(app.character); return app.character.idle; };
     // compile shaders and render one frame before revealing
     this.step(1 / 60);
     this.renderer.compile(this.scene, this.camera);
@@ -109,10 +98,14 @@ export class LiveScene {
   step(dt) {
     const app = this.app;
     app.t += dt;
+    app.fit?.restore();
     app.character.mixer.update(dt);
+    app.hands?.update();
+    app.fit?.pose();
     app.ik.update(dt);
     app.character.root.updateMatrixWorld(true);
     app.garment.update(dt);
+    app.cuffs?.set(app.garment.size.cur.inflate);
     this.orbit.update(dt);
     this.followStudio();
   }
@@ -134,30 +127,27 @@ export class LiveScene {
     this.scene.environmentRotation.y = this.envBase - yaw;
   }
 
-  setSize(size) { this.app.garment?.size?.set(size); }
+  // any size on any body: { size, h (cm, or null for the approved mannequin), build }
+  async setFit(next) { if (this.app.fit) return this.app.fit.set(next); if (next.size) this.app.garment?.size?.set(next.size); return true; }
+
+  setSize(size) { return this.setFit({ size }); }
 
   render() {
-    if (this.composer) this.composer.render();
-    else this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
   }
 
-  // adaptive quality: full resolution + AO while looking; if the frame rate drops, lower the pixel ratio first,
-  // and while a hand is dragging (arm / fabric / camera) the AO pass rests and returns 0.4 s after release
+  // adaptive sharpness: lower the pixel ratio only if that really makes frames faster. A fixed cap (iPhone Low Power
+  // Mode = 30 fps) does not get faster, so the full ratio comes straight back and stays.
   adapt(dt) {
-    const a = this.app;
-    const active = !!a.input?.mode;
-    if (this.ao) {
-      if (active || this.aoOff) { this.ao.enabled = false; this.aoIdle = 0; }
-      else if ((this.aoIdle = (this.aoIdle || 0) + dt) > 0.4) this.ao.enabled = true;
+    const a = this.app, pr = this.renderer.getPixelRatio(), min = Math.min(window.devicePixelRatio, this.quality.minRatio);
+    if (a.t < 3 || this.locked || new URLSearchParams(location.search).has("noadapt")) return;
+    if (this.trial) {
+      if ((this.trial.t += dt) < 1.2) return;
+      if (a.fps < this.trial.fps * 1.12) { this.setPR(this.trial.pr); this.locked = true; }
+      this.trial = null; this.slow = 0; return;
     }
-    if (a.t < 3 || new URLSearchParams(location.search).has("noadapt")) return;   // warm-up: shader/texture uploads
-    this.slow = a.fps < 50 ? (this.slow || 0) + dt : 0;
-    this.fast = a.fps > 58 ? (this.fast || 0) + dt : 0;
-    const pr = this.renderer.getPixelRatio(), maxPr = Math.min(window.devicePixelRatio, this.quality.pixelRatio);
-    // last resort on slower machines: at the lowest pixel ratio and still slow, the AO pass stays off
-    if (this.slow > 1.5 && pr <= 1.25 && this.ao && !this.aoOff) { this.aoOff = true; this.slow = 0; a.frameMs.length = 0; }
-    if (this.slow > 1.0 && pr > 1.25) { this.setPR(Math.max(1.25, pr - 0.25)); this.slow = 0; a.frameMs.length = 0; }
-    else if (this.fast > 4.0 && pr < maxPr && !active) { this.setPR(Math.min(maxPr, pr + 0.25)); this.fast = 0; a.frameMs.length = 0; }
+    this.slow = a.fps < 45 ? (this.slow || 0) + dt : 0;
+    if (this.slow > 1.5 && pr > min) { this.trial = { fps: a.fps, pr, t: 0 }; this.setPR(Math.max(min, pr - 0.5)); a.frameMs.length = 0; }
   }
 
   setPR(pr) {

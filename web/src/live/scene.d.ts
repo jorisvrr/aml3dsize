@@ -12,4 +12,5 @@ export declare class LiveScene {
   canvas: HTMLCanvasElement;
   load(): Promise<LiveApp>;
   setSize(size: string): void;
+  setFit(next: { h?: number | null; build?: string; size?: string }): Promise<boolean>;
 }

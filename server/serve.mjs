@@ -23,7 +23,7 @@ if (!fs.existsSync(path.join(ROOT, "index.html"))) {
   console.error(`No build found at ${ROOT}. Run the web build first.`);
   process.exit(1);
 }
-const gate = createGate();
+const gate = createGate({ cookie: `aml_demo_${PORT}` }); // own cookie per port, so two local servers do not log each other out
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -41,12 +41,15 @@ const server = http.createServer(async (req, res) => {
     const ext = path.extname(target).toLowerCase();
     const headers = {
       "Content-Type": TYPES[ext] || "application/octet-stream",
-      "Cache-Control": ext === ".html" ? "no-store" : "private, max-age=3600",
+      "Cache-Control": ext === ".html" ? "no-store" : "private, no-cache",
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "same-origin",
       Vary: "Accept-Encoding, Cookie",
     };
+    const st = fs.statSync(target);
+    headers.ETag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`; // "no-cache": the browser asks first (and so passes the gate) before it uses a stored copy
+    if (req.headers["if-none-match"] === headers.ETag) { res.writeHead(304, headers).end(); return; }
     const body = fs.readFileSync(target);
     if (COMPRESS.has(ext) && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
       const key = target + ":" + fs.statSync(target).mtimeMs;

@@ -47,7 +47,7 @@ export class OrbitRig {
       f.z = clamp(f.z, -0.3, 0.3);
       this.goalTarget.lerp(f, clamp(t * 1.6, -1, 1));
     }
-    if (this.goal.dist > 2.6) this.goalTarget.lerp(new THREE.Vector3(0, 1.05, 0), 0.25);
+    if (this.goal.dist > 2.9) this.goalTarget.lerp(new THREE.Vector3(0, 0.98, 0), 0.25);
     this.idleTime = 0;
   }
 

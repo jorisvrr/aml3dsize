@@ -12,6 +12,7 @@
 import * as THREE from "three";
 
 const _v = new THREE.Vector3();
+const SMOOTH = new URLSearchParams(location.search).get("pull") !== "before";   // a pull spreads smoothly (same reach); ?pull=before: the stepped version
 
 export class ClothProxy {
   constructor(mesh, capsules, opts = {}) {
@@ -57,7 +58,7 @@ export class ClothProxy {
       }
     }
     for (let c = 0; c < np; c++) for (let k = 0; k < 3; k++) rest[c * 3 + k] /= cnt[c];
-    this.rest = rest;
+    this.rest = rest; this.cl = cl; this.cnt = cnt;
     this.bi = new Int32Array(np * 4);
     this.bw = new Float32Array(np * 4);
     for (let c = 0; c < np; c++) {
@@ -118,17 +119,20 @@ export class ClothProxy {
       const c = cl[i];
       cand.length = 0;
       cand.push(c, ...adj[c]);
+      if (SMOOTH) { const two = (this.ring2 ||= [])[c] ||= [...new Set([c, ...adj[c], ...[...adj[c]].flatMap((x) => [...adj[x]])])]; cand.length = 0; cand.push(...two); }
       const ds = cand.map((p) => {
         const dx = q[i * 3] - rest[p * 3], dy = q[i * 3 + 1] - rest[p * 3 + 1], dz = q[i * 3 + 2] - rest[p * 3 + 2];
         return [p, Math.sqrt(dx * dx + dy * dy + dz * dz)];
-      }).sort((a, b) => a[1] - b[1]).slice(0, 4);
+      }).sort((a, b) => a[1] - b[1]);
+      const far = SMOOTH ? Math.max(ds[4]?.[1] ?? 2.2 * h, 1e-4) * 1.0001 : 2.2 * h; ds.length = Math.min(4, ds.length);   // influence ends exactly where the next point takes over: no steps
       let s = 0;
-      const ws = ds.map(([, d]) => { const w = Math.max(1e-4, 1 - d / (2.2 * h)) ** 2; s += w; return w; });
+      const ws = ds.map(([, d]) => { const w = Math.max(1e-4, 1 - d / far) ** 2; s += w; return w; });
       for (let k = 0; k < 4; k++) {
         pi[i * 4 + k] = ds[k] ? ds[k][0] : c;
         pw[i * 4 + k] = ds[k] ? ws[k] / s : 0;
       }
     }
+    if (SMOOTH) this.spread(q, rest, cl, adj, n);
     g.setAttribute("aPIdx", new THREE.BufferAttribute(pi, 4));
     g.setAttribute("aPW", new THREE.BufferAttribute(pw, 4));
     // state
@@ -143,8 +147,39 @@ export class ClothProxy {
     this.offData = new Float32Array(this.texW * th * 4);
     this.offTex = new THREE.DataTexture(this.offData, this.texW, th, THREE.RGBAFormat, THREE.FloatType);
     this.offTex.needsUpdate = true;
-    this.uniforms = { uDisp: { value: this.offTex }, uDispW: { value: this.texW }, uToLocal: { value: new THREE.Matrix3() } };
+    this.uniforms = { uDisp: { value: this.offTex }, uDispW: { value: this.texW }, uPMap: { value: this.mapTex || null }, uToLocal: { value: new THREE.Matrix3() } };
     this.started = false;
+  }
+
+  // smooth spread: every vertex follows 8 points, with weights that carry a tilted pull over exactly (no ripples); kept in a texture
+  spread(q, rest, cl, adj, n) {
+    const K = 8, W = 2048, H = Math.ceil((n * K) / 2 / W), t = new Float32Array(W * H * 4), two = [];
+    const A = new Float64Array(6), b = new Float64Array(3);
+    for (let i = 0; i < n; i++) {
+      const c = cl[i], nb = (two[c] ||= [...new Set([c, ...adj[c], ...[...adj[c]].flatMap((x) => [...adj[x]])])]);
+      const x = q[i * 3], y = q[i * 3 + 1], z = q[i * 3 + 2], d = nb.map((p) => [p, (rest[p * 3] - x) ** 2 + (rest[p * 3 + 1] - y) ** 2 + (rest[p * 3 + 2] - z) ** 2]).sort((u, v) => u[1] - v[1]);
+      const R2 = (d[K]?.[1] ?? (d[d.length - 1][1] + 1e-6) * 1.2) * 1.0001, m = Math.min(K, d.length), w = [];
+      let s = 0; for (let k = 0; k < m; k++) { w[k] = Math.max(1e-6, 1 - d[k][1] / R2) ** 2; s += w[k]; }
+      let mx = 0, my = 0, mz = 0; A.fill(0);
+      for (let k = 0; k < m; k++) { w[k] /= s; const p = d[k][0], X = rest[p * 3] - x, Y = rest[p * 3 + 1] - y, Z = rest[p * 3 + 2] - z; mx += w[k] * X; my += w[k] * Y; mz += w[k] * Z; }
+      for (let k = 0; k < m; k++) { const p = d[k][0], X = rest[p * 3] - x - mx, Y = rest[p * 3 + 1] - y - my, Z = rest[p * 3 + 2] - z - mz; A[0] += w[k] * X * X; A[1] += w[k] * X * Y; A[2] += w[k] * X * Z; A[3] += w[k] * Y * Y; A[4] += w[k] * Y * Z; A[5] += w[k] * Z * Z; }
+      const e = 4e-5; A[0] += e; A[3] += e; A[5] += e;
+      const c0 = A[3] * A[5] - A[4] * A[4], c1 = A[2] * A[4] - A[1] * A[5], c2 = A[1] * A[4] - A[2] * A[3], det = A[0] * c0 + A[1] * c1 + A[2] * c2;
+      b[0] = -(c0 * mx + c1 * my + c2 * mz) / det; b[1] = -(c1 * mx + (A[0] * A[5] - A[2] * A[2]) * my + (A[1] * A[2] - A[0] * A[4]) * mz) / det; b[2] = -(c2 * mx + (A[1] * A[2] - A[0] * A[4]) * my + (A[0] * A[3] - A[1] * A[1]) * mz) / det;
+      for (let k = 0; k < K; k++) { const o = (i * K + k) * 2; if (k < m) { const p = d[k][0]; t[o] = p; t[o + 1] = w[k] * (1 + b[0] * (rest[p * 3] - x - mx) + b[1] * (rest[p * 3 + 1] - y - my) + b[2] * (rest[p * 3 + 2] - z - mz)); } else { t[o] = c; t[o + 1] = 0; } }
+    }
+    this.mapTex = new THREE.DataTexture(t, W, H, THREE.RGBAFormat, THREE.FloatType); this.mapTex.needsUpdate = true;
+  }
+
+  // the garment got another shape (other size or body): the cloth points move with it, whatever was pulled is let go
+  reshape() {
+    const pos = this.mesh.geometry.attributes.position, r = this.rest; r.fill(0);
+    for (let i = 0; i < pos.count; i++) { const c = this.cl[i] * 3; _v.fromBufferAttribute(pos, i).applyMatrix4(this.mesh.bindMatrix); r[c] += _v.x; r[c + 1] += _v.y; r[c + 2] += _v.z; }
+    for (let c = 0; c < this.n; c++) for (let k = 0; k < 3; k++) r[c * 3 + k] /= this.cnt[c];
+    const si = this.mesh.geometry.attributes.skinIndex, sw = this.mesh.geometry.attributes.skinWeight, acc = Array.from({ length: this.n }, () => new Map());
+    for (let i = 0; i < pos.count; i++) { const m = acc[this.cl[i]]; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > 0) { const b = si.getComponent(i, k); m.set(b, (m.get(b) || 0) + w); } } }
+    this.bi.fill(0); this.bw.fill(0); for (let c = 0; c < this.n; c++) { const top = [...acc[c].entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, e) => a + e[1], 0) || 1; top.forEach(([b, w], k) => { this.bi[c * 4 + k] = b; this.bw[c * 4 + k] = w / s; }); }
+    this.grabs.length = 0; this.v.fill(0); this.started = false;
   }
 
   // skinned anchor positions (world): sum_k w_k * B_k * rest, B_k = bone.matrixWorld * boneInverse
@@ -170,12 +205,12 @@ export class ClothProxy {
 
   grab(hit) {
     const c0 = hit.particle;
-    const R = 0.075;
+    const R = SMOOTH ? 0.17 : 0.075;
     const members = [];
     const x0 = this.x;
     for (let c = 0; c < this.n; c++) {
       const d = Math.hypot(x0[c * 3] - x0[c0 * 3], x0[c * 3 + 1] - x0[c0 * 3 + 1], x0[c * 3 + 2] - x0[c0 * 3 + 2]);
-      if (d < R) members.push([c, (1 - d / R) ** 2]);
+      if (d < R) members.push([c, SMOOTH ? (1 - (d / R) ** 2) ** 3 : (1 - d / R) ** 2]);
     }
     const start = hit.point.clone();
     const g = { members, start, target: start.clone(), active: true, strength: 0 };
@@ -250,6 +285,10 @@ export class ClothProxy {
       const dx = x[c * 3] - a[c * 3], dy = x[c * 3 + 1] - a[c * 3 + 1], dz = x[c * 3 + 2] - a[c * 3 + 2];
       o[c * 4] = dx; o[c * 4 + 1] = dy; o[c * 4 + 2] = dz;
       mo = Math.max(mo, dx * dx + dy * dy + dz * dz);
+    }
+    if (SMOOTH && mo > 1e-6) {   // even out differences between neighbouring points (twice); no change while nothing is pulled
+      const t = (this.tmp ||= new Float32Array(o.length));
+      for (let pass = 0; pass < 2; pass++) { t.set(o); for (let c = 0; c < n; c++) { const nb = (this.nb ||= this.adj.map((s) => [...s]))[c]; if (!nb.length) continue; let X = 0, Y = 0, Z = 0; for (const j of nb) { X += t[j * 4]; Y += t[j * 4 + 1]; Z += t[j * 4 + 2]; } const k = 0.5 / nb.length; o[c * 4] = t[c * 4] * 0.5 + X * k; o[c * 4 + 1] = t[c * 4 + 1] * 0.5 + Y * k; o[c * 4 + 2] = t[c * 4 + 2] * 0.5 + Z * k; } }
     }
     this.offTex.needsUpdate = true;
     this.uniforms.uToLocal.value.setFromMatrix4(this.mesh.matrixWorld).invert();
@@ -326,7 +365,14 @@ export function injectOffsets(material, uniforms) {
   addPatch(material, "cloth", (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>
+      .replace("#include <common>", uniforms.uPMap.value ? `#include <common>
+uniform highp sampler2D uDisp, uPMap; uniform int uDispW; uniform mat3 uToLocal;
+vec3 clothOffset() {
+  vec3 o = vec3(0.0); int b = gl_VertexID * 4;
+  for (int k = 0; k < 4; k++) { vec4 t = texelFetch(uPMap, ivec2((b + k) % 2048, (b + k) / 2048), 0); int i = int(t.x + 0.5), j = int(t.z + 0.5);
+    o += t.y * texelFetch(uDisp, ivec2(i % uDispW, i / uDispW), 0).xyz + t.w * texelFetch(uDisp, ivec2(j % uDispW, j / uDispW), 0).xyz; }
+  return uToLocal * o;
+}` : `#include <common>
 uniform sampler2D uDisp; uniform int uDispW; uniform mat3 uToLocal;
 attribute vec4 aPIdx; attribute vec4 aPW;
 vec3 clothOffset() {

@@ -6,60 +6,87 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <title>Tiger Hoodie · À Main Levée (private demo)</title>
+  <link rel="preload" href="/page/BebasNeue-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/live/character_fashion.glb" as="fetch" type="model/gltf-binary" crossorigin>
   <link rel="preload" href="/live/outfit.glb" as="fetch" type="model/gltf-binary" crossorigin>
 </head>
-<body data-mode="model">
+<body>
+  <!-- Focused demo: only the 3D viewer, the size list and the Sizing row work. Everything else is drawn as plain text/pictures
+       (no links, no buttons), so it cannot be clicked, focused or hovered. -->
   <header class="site">
-    <span class="icon menu" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6.5h18M3 12h18M3 17.5h18"/></svg></span>
-    <span class="wordmark">À MAIN LEVÉE</span>
-    <span class="right">
-      <span class="members">Members</span>
-      <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/></svg></span>
-      <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 13H6.2z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg></span>
+    <span class="icon menu" aria-hidden="true"><svg viewBox="0 0 18 18"><path d="M1 1.5h16M1 9h16M1 16.5h16"/></svg></span>
+    <span class="logo"><img src="/page/aml-wordmark.png" width="103" height="23" alt="À Main Levée" draggable="false"></span>
+    <span class="right" aria-hidden="true">
+      <span class="icon"><svg viewBox="0 0 18 18"><circle cx="7" cy="7" r="6"/><path d="M11.4 11.6 17 17.4"/></svg></span>
+      <span class="icon"><svg viewBox="0 0 18 18"><circle cx="9" cy="4.6" r="3.6"/><path d="M1.5 17.3v-4.6c0-1.7 1.2-2.9 2.9-2.9h9.2c1.7 0 2.9 1.2 2.9 2.9v4.6z"/></svg></span>
+      <span class="icon"><svg viewBox="0 0 18 18"><path d="M1.8 4.8h14.4l1 12.5H.8z"/><path d="M5.8 4.6V3.4a3.2 2.9 0 0 1 6.4 0v1.2"/></svg></span>
     </span>
   </header>
 
   <main class="pdp">
-    <section class="media" aria-label="Product view">
-      <div class="title-block mobile-only">
-        <h1>Tiger Hoodie</h1>
-        <p class="sub">Washed black</p>
-      </div>
-      <div id="stage" class="stage" role="application" aria-roledescription="3D view" aria-label="Model wearing the Tiger Hoodie. Drag an arm to move it, pull the hoodie, drag the background to walk around, scroll or pinch to come closer.">
+    <div class="title-block">
+      <h1 id="pTitle"></h1>
+      <p class="price" id="pPrice"></p>
+    </div>
+
+    <section class="media" aria-label="3D product view">
+      <div id="stage" class="stage" role="img" aria-label="Moving 3D model wearing the hoodie. Drag an arm to move it, pull the hoodie, drag beside the model to turn, scroll or pinch to come closer.">
         <p class="loading" id="loading" role="status">Loading…</p>
+        <img class="hint3d" src="/page/rotate-3d.svg" width="18" height="18" alt="" aria-hidden="true" draggable="false">
       </div>
       <p class="photo-note" id="photoNote" aria-live="polite"></p>
     </section>
 
-    <section class="info" aria-label="Product details">
-      <div class="title-block desktop-only">
-        <h1>Tiger Hoodie</h1>
-        <p class="sub">Washed black</p>
+    <section class="buy" aria-label="Size">
+      <div class="select" id="sizeSelect">
+        <button type="button" id="sizeBtn" class="select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sizeList"><span id="sizeLabel">Select Size</span><span class="cell" aria-hidden="true"><svg viewBox="0 0 14 8"><path d="m1 1 6 6 6-6"/></svg></span></button>
+        <ul id="sizeList" class="select-list" role="listbox" aria-label="Size" tabindex="-1" hidden></ul>
       </div>
-      <div class="line"><span class="k">Fit</span><span class="v">Oversized, dropped shoulder</span></div>
-      <div class="line"><span class="k">Fabric</span><span class="v">Heavyweight cotton</span></div>
-      <section class="fit-explore" aria-labelledby="fitTitle">
-        <div class="line sizes">
-          <span class="k" id="fitTitle">Explore the fit</span>
-          <span class="pills" role="radiogroup" aria-labelledby="fitTitle">
-            <button type="button" role="radio" data-size="S" aria-checked="false">S</button>
-            <button type="button" role="radio" data-size="M" aria-checked="true">M</button>
-            <button type="button" role="radio" data-size="L" aria-checked="false">L</button>
-            <button type="button" role="radio" data-size="XL" aria-checked="false">XL</button>
-          </span>
+      <div class="bag">Add to Bag</div>
+    </section>
+
+    <section class="rows" aria-label="Product information">
+      <div class="row"><span>Product Details</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></div>
+      <div class="row-open">
+        <button type="button" class="row" id="sizingBtn" aria-expanded="false" aria-controls="sizing"><span>Sizing</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></button>
+        <div class="sizing" id="sizing" role="region" aria-labelledby="sizingBtn" hidden>
+          <div class="fit" id="fit" role="group" aria-label="Approximate visual fit preview">
+            <p class="fit-title"><span>Fit preview</span><button type="button" id="fitReset" disabled>Demo model</button></p>
+            <div class="fit-row"><label for="fitH">Height</label><input id="fitH" type="range" min="160" max="200" step="1" value="188"><output id="fitHOut" for="fitH">188 cm</output></div>
+            <div class="fit-row"><span id="fitBL">Build</span><div class="seg" id="fitB" role="radiogroup" aria-labelledby="fitBL"><button type="button" role="radio" aria-checked="false" data-build="slim">Slim</button><button type="button" role="radio" aria-checked="false" data-build="average">Average</button><button type="button" role="radio" aria-checked="false" data-build="broad">Broad</button></div></div>
+            <p class="fit-state" id="fitState" aria-live="polite"></p>
+            <p class="gesture">Approximate visual fit preview. Height and build only give a rough body shape, and it is not a personal size recommendation.</p>
+          </div>
+          <h2>Size Guide</h2>
+          <h3>Oversized Hoodies</h3>
+          <p class="desc">An oversized style, made from 100% organic 470gsm heavyweight french terry cotton, <u>designed to run large</u>. Size down for a more fitted look.</p>
+          <div class="table-wrap" id="tableWrap" role="group" aria-label="Size chart"><table class="chart" id="chart"></table></div>
+          <p class="gesture">On the model: drag an arm or the fabric, drag beside it to turn, scroll or pinch to zoom. On a phone, swipe to scroll the page; hold briefly, then drag to pull the fabric.</p>
+          <p class="gesture">In 3D, every size has the chest width and length of the chart. Sleeves, shoulders, armholes and ribs are our estimates, not AML measurements.</p>
         </div>
-        <p class="fine fit-copy">Compare how different garment sizes sit on the model. Future development would allow members to explore fit using actual garment measurements and individual body proportions.</p>
-        <p class="fine fit-note">Illustrative only: the sizes are simulated from one garment on the same body and do not represent AML’s size chart or a fit recommendation.</p>
-      </section>
-      <p class="gesture fine">Move an arm or pull the fabric directly on the model. Drag around it to turn, scroll or pinch to come closer.</p>
-      <details class="more" id="aboutDemo">
-        <summary>About this demo</summary>
-        <p class="fine">A private concept demo made for À Main Levée. It is not an official AML product page and has not been commissioned or endorsed by AML. Fit and fabric are an artistic interpretation, not a size recommendation. The back artwork is AML’s own graphic, used here from a small preview file.</p>
-        <p class="fine">3D and textures: hoodie “Hoodie” by ShoyoX (CC BY 4.0); jeans by sivayuce (CC BY 4.0, unbranded); sneakers by alban (CC BY 4.0); denim and cotton textures from Poly Haven (CC0); figure from MB-Lab; idle motion from Mixamo.</p>
-      </details>
+      </div>
+      <div class="row"><span>Delivery and Returns</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></div>
     </section>
   </main>
+
+  <!-- decorative row: the cards are empty on purpose in this demo; nothing here is clickable -->
+  <section class="also" aria-label="You may also like">
+    <h2>You may also like</h2>
+    <ul class="cards" aria-hidden="true">
+      <li class="card"></li>
+      <li class="card"></li>
+      <li class="card"></li>
+      <li class="card"></li>
+      <li class="card"></li>
+      <li class="card"></li>
+      <li class="card"></li>
+      <li class="card"></li>
+    </ul>
+  </section>
+
+  <footer class="credits">
+    <p>Private concept demo. Not an official AML page; not commissioned or endorsed by AML. 3D: hoodie “Hoodie” by ShoyoX, jeans by sivayuce (unbranded), sneakers by alban (all CC BY 4.0, changed). Textures: Poly Haven (CC0). Figure: MB-Lab. Idle motion: Mixamo. Typeface: Bebas Neue (OFL). Icon: Lucide (ISC).</p>
+  </footer>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

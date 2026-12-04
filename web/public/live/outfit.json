@@ -1,8 +1,8 @@
 {
   "hoodie": "asset_a_hoodie_D3",
   "m_per_uv": {
-    "hoodie": 2.205669944503835,
-    "jeans": 1.7103018272358304
+    "hoodie": 2.2447147281243085,
+    "jeans": 1.5601382037986213
   },
   "objects": {
     "hoodie": "Hoodie",
@@ -21,7 +21,7 @@
     "pants_FRONT_1546283"
   ],
   "sources": {
-    "hoodie": "'Hoodie' by ShoyoX, Sketchfab 2c674228f1e946b5b8f508f8f818e130, CC BY 4.0 (match verified), fitted variant asset_a_hoodie_D3",
+    "hoodie": "Asset A, Sketchfab 'Hoodie' by ShoyoX (CC BY 4.0, to be confirmed by Joris), fitted variant asset_a_hoodie_D3",
     "jeans": "Sketchfab 0ad985ca4f584b42bd2bfe4c009d4a46 by sivayuce, CC BY 4.0 (via Objaverse); unbranded, reshaped",
     "sneakers": "Sketchfab 5d7cb3916c074068aa8b69e8225583bf by alban, CC BY 4.0 (via Objaverse)",
     "denim texture": "Poly Haven denim_fabric_03, CC0",

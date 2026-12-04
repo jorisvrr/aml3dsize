@@ -1,0 +1,17 @@
+{
+  "id": "nolita-tiger-hoodie",
+  "brand": "AML",
+  "name": "Nolita Tiger",
+  "garment": "Hoodie",
+  "colourway": "Washed Black",
+  "price": "$160",
+  "priceSource": "website reference screenshot supplied 2026-12-03; not confirmed (an older TikTok screenshot in AML-Hoodie-Kit shows $180)",
+  "sizes": ["XS", "S", "M", "L", "XL", "XXL"],
+  "sizes3d": ["XS", "S", "M", "L", "XL", "XXL"],
+  "defaultSize": "M",
+  "guide": {
+    "Chest": ["57 cm", "61 cm", "65 cm", "68 cm", "71 cm", "73 cm"],
+    "Length": ["66 cm", "67.5 cm", "68.5 cm", "70 cm", "71.5 cm", "72.5 cm"],
+    "Rec": ["5'0\"–5'4\"", "5'5\"–5'7\"", "5'8\"–5'10\"", "5'11\"–6'0\"", "6'1\"–6'3\"", "6'4\"–6'8\""]
+  }
+}

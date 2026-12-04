@@ -4,7 +4,7 @@
 // - Every other route (pages, model, textures, images) requires that cookie.
 import crypto from "node:crypto";
 
-const COOKIE = "aml_demo";
+const SESSION_MS = 8 * 3600_000; // a login ends after 8 hours, also when the browser restores its old session
 const MAX_ATTEMPTS = 12; // per IP per window
 const WINDOW_MS = 60_000;
 
@@ -16,7 +16,7 @@ function parseCookies(header = "") {
   const out = {};
   for (const part of header.split(";")) {
     const i = part.indexOf("=");
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* a broken cookie is ignored */ }
   }
   return out;
 }
@@ -93,15 +93,15 @@ function readBody(req, limit = 4096) {
   });
 }
 
-export function createGate({ password = process.env.DEMO_PASSWORD } = {}) {
+export function createGate({ password = process.env.DEMO_PASSWORD, cookie: COOKIE = "aml_demo" } = {}) {
   if (!password) throw new Error("DEMO_PASSWORD is not set; refusing to serve the preview without a password.");
   const expected = sha256(password);
   const secret = crypto.randomBytes(32); // sessions end when the server restarts
   const attempts = new Map();
 
-  const sign = (nonce) => crypto.createHmac("sha256", secret).update(`v1:${nonce}`).digest("base64url");
+  const sign = (nonce) => crypto.createHmac("sha256", secret).update(`v2:${nonce}`).digest("base64url");
   const issue = () => {
-    const nonce = crypto.randomBytes(16).toString("base64url");
+    const nonce = `${(Date.now() + SESSION_MS).toString(36)}-${crypto.randomBytes(16).toString("base64url")}`;
     return `${nonce}.${sign(nonce)}`;
   };
   const valid = (token) => {
@@ -110,7 +110,7 @@ export function createGate({ password = process.env.DEMO_PASSWORD } = {}) {
     if (!nonce || !mac) return false;
     const a = Buffer.from(mac);
     const b = Buffer.from(sign(nonce));
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
+    return a.length === b.length && crypto.timingSafeEqual(a, b) && parseInt(nonce.split("-")[0], 36) > Date.now();
   };
   const limited = (ip) => {
     const now = Date.now();
