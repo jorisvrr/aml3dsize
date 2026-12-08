@@ -35,3 +35,6 @@ docs/**/*.webp
 # OS
 .DS_Store
 Thumbs.db
+
+# legacy and trial assets, kept on disk only (web/archive/live: debug switches, local dev server and serve.mjs ARCHIVE=1)
+web/archive/

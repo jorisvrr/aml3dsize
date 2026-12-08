@@ -19,7 +19,8 @@ The licence text is in `licenses/CC-BY-4.0.txt` (https://creativecommons.org/lic
 
 ## Figure: MB-Lab, GNU Affero General Public License 3.0
 
-`web/public/live/character_fashion.glb` is a model generated with MB-Lab / ManuelbastioniLAB.
+`web/public/live/character_fashion_w.glb` is a model generated with MB-Lab / ManuelbastioniLAB (the same model as the earlier
+`character_fashion.glb`, with its pictures stored as lossless WebP; that file is kept locally, outside this repository).
 
 - **Copyright:** ManuelbastioniLAB, Copyright (C) 2015-2018 Manuel Bastioni.
 - **Licence:** as a derived product of the AGPL database, this model is distributed under **AGPL-3.0**
@@ -36,13 +37,14 @@ Rendered images and videos of the figure are not derived products of the databas
 ## Animation: Mixamo (Adobe)
 
 "Catwalk Idle" from Mixamo is retargeted to the figure, with the shoulders relaxed, and embedded in
-`character_fashion.glb`. It is used under Adobe's Mixamo terms, inside this project only. The raw animation file is
+`character_fashion_w.glb`. It is used under Adobe's Mixamo terms, inside this project only. The raw animation file is
 not redistributed.
 
 ## AML artwork and brand
 
 The À Main Levée name and the tiger back graphic are AML's property, used here from AML's own small preview files.
-They appear in `web/public/live/outfit.glb` and `docs/demo-recording.mp4`.
+They appear in the print pictures `web/public/live/tex/print_*.webp`, the loading picture `web/public/page/nolita-tiger-black.webp`,
+the site icon `web/public/favicon.ico` (the tiger's head from that picture) and in `docs/demo-recording.mp4`.
 
 **This repository must stay private.** Do not make it public, and do not host the demo publicly, until AML has given
 permission for its artwork. The password gate does not change that.

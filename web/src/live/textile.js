@@ -6,15 +6,16 @@
 //   tile_*    R,G slope of the yarns, B yarn tone (twill: pale weft; its tone is a separate map)
 // Print = separate layer on its own UV set. Vertex data: color = rib (jeans: button), -, ambient occlusion, inside (jeans: 0 = patch).
 import * as THREE from "three";
-import { v } from "./asset.js";
+import { v, hasAsset } from "./asset.js";
 import { OU, OCC_PARS, on as liveShadow } from "./contact.js";
 
-// every picture this material uses has arrived. One that failed is asked for again (a fresh request in its place), and this attempt
-// fails, so the page can offer "Try again" and the next attempt really loads it.
+// every picture this material uses has arrived. One that failed is asked for again (a fresh request in its place) and this attempt waits
+// for that one: it succeeds if the picture now loads, and fails (the page offers "Try again") if not. Until 8 Dec 2026 the attempt failed
+// at once: a picture that failed while the network was down had its fresh request fail too, so the first "Try again" always failed.
 let retries = 0;
 export function texturesReady(m) {
   const slots = [[m, "map"], ...Object.values(m.userData?.u || {}).map((x) => [x, "value"])].filter(([o, k]) => o?.[k]?.isTexture && o[k].userData?.ready);
-  return Promise.all(slots.map(([o, k]) => o[k].userData.ready.catch((e) => { const t = o[k], u0 = t.userData.url.split("?")[0], n = t.userData.rebuild ? t.userData.rebuild() : loadTex(`${u0}?retry=${++retries}`, t.userData.opts, t.userData.renderer); /* a new address: the browser keeps a failed picture for its old one */ for (const [o2, k2] of slots) if (o2[k2] === t) o2[k2] = n; if (m.map === n) m.needsUpdate = true; throw e; })));
+  return Promise.all(slots.map(([o, k]) => o[k].userData.ready.catch((e) => { const t = o[k], u0 = t.userData.url.split("?")[0], n = t.userData.rebuild ? t.userData.rebuild() : loadTex(`${u0}?retry=${++retries}`, t.userData.opts, t.userData.renderer); /* a new address: the browser keeps a failed picture for its old one */ for (const [o2, k2] of slots) if (o2[k2] === t) o2[k2] = n; if (m.map === n) m.needsUpdate = true; return n.userData.ready; })));
 }
 
 // Every picture the materials under `root` use, sent to the GPU one at a time (performance phase 2.5, 8 Dec 2026): the same upload
@@ -64,8 +65,46 @@ function tileArray(base, names, size, renderer, attempt = 0) {
 // every texture made through this module (for the GPU trim: trim.js releases the ones no shown product uses)
 export const knownTextures = () => [...cache.values(), ...arrays.values()];
 
+// KTX2 / Basis Universal trial (performance phase 3; ?ktx2=uastc | etc1s, off by default): a picture that has a KTX2 version
+// (public/live/ktx2/<mode>/<name>.ktx2, scripts/perf/ktx2-encode.mjs: same resolution, flipped there where the page flips, mipmaps made
+// there) is transcoded in a worker to a format this GPU reads compressed (ASTC, BC7, ETC2, ...) and stays compressed in GPU memory.
+// If it cannot be loaded, the WebP is used after all (decoded to the same texture object, mipmaps made on the GPU as before).
+// Rejected as default (download 5-8x the WebP, block compression bends the stitch data; docs/perf/phase3): only in a build or dev server
+// started with VITE_KTX2_TRIAL=1, otherwise left out of the bundle entirely. The KTX2 files and the transcoder are in web/archive/live.
+const KTX = import.meta.env.VITE_KTX2_TRIAL === "1" && ["uastc", "etc1s"].includes(new URLSearchParams(location.search).get("ktx2")) ? new URLSearchParams(location.search).get("ktx2") : null;
+let ktx2Loader = null;
+export const ktx2Stats = { n: 0, ms: 0, formats: {}, failed: 0 };
+// &ktx2skip=stitch,print_back: maps (name contains one of these) that stay on the original picture, to judge the formats per map
+const KTX_SKIP = (new URLSearchParams(location.search).get("ktx2skip") || "").split(",").filter(Boolean);
+if (KTX) globalThis.__ktx2 = ktx2Stats;   // read by scripts/perf/gpu-textures.mjs
+// the loader is only fetched with ?ktx2 (not part of the default bundle)
+function ktx2(renderer) {
+  return (ktx2Loader ||= import("three/examples/jsm/loaders/KTX2Loader.js").then(({ KTX2Loader }) => { const L = new KTX2Loader().setTranscoderPath("/live/basis/").detectSupport(renderer); L.setWorkerLimit(2); return L; }));
+}
+function loadKtx2(url, k, { srgb, repeat }, renderer) {
+  const t = new THREE.CompressedTexture([], 1, 1); let ok, bad; const ready = new Promise((a, b) => { ok = a; bad = b; }); ready.catch(() => {});
+  t.userData.ready = ready; t.userData.url = url; t.userData.ktx2 = k; t.userData.opts = { srgb, repeat, flipY: false }; t.userData.renderer = renderer;
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false;
+  const t0 = performance.now();
+  const fallback = () => {   // the WebP's pixels into this texture (RGBA, flipped as the page would, GPU mipmaps)
+    ktx2Stats.failed++; const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d", { willReadFrequently: true }); if (t.userData.flipWebp) { g.translate(0, c.height); g.scale(1, -1); } g.drawImage(im, 0, 0);
+      Object.assign(t, { mipmaps: [{ data: new Uint8Array(g.getImageData(0, 0, c.width, c.height).data.buffer), width: c.width, height: c.height }], image: { width: c.width, height: c.height }, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      t.needsUpdate = true; ok(); };
+    im.onerror = () => { cache.delete(url); bad(new Error(`${url} did not load`)); }; im.src = v(url);
+  };
+  ktx2(renderer).then((L) => L.load(k, (c) => {
+    Object.assign(t, { mipmaps: c.mipmaps, image: c.image, format: c.format, type: c.type, minFilter: c.mipmaps.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    ktx2Stats.n++; ktx2Stats.ms += performance.now() - t0; ktx2Stats.formats[c.format] = (ktx2Stats.formats[c.format] || 0) + 1;
+    c.dispose?.(); t.needsUpdate = true; ok();
+  }, undefined, fallback), fallback);
+  return t;
+}
+
 export function loadTex(url, { srgb = false, repeat = true, flipY = true } = {}, renderer) {
   if (cache.has(url)) return cache.get(url);
+  if (KTX && !url.includes("retry=")) { const k = url.replace(/\/tex\/([^/?]+)\.webp(\?.*)?$/, `/ktx2/${KTX}/$1.ktx2`); if (k !== url && hasAsset(k) && !KTX_SKIP.some((n) => k.includes(n))) { const t = loadKtx2(url, k, { srgb, repeat }, renderer); t.userData.flipWebp = flipY; cache.set(url, t); return t; } }
   let ok, bad; const ready = new Promise((a, b) => { ok = a; bad = b; }); ready.catch(() => {});
   const t = new THREE.TextureLoader().load(url, () => ok(), undefined, () => { cache.delete(url); bad(new Error(`${url} did not load`)); });
   t.userData.ready = ready; t.userData.url = url; t.userData.opts = { srgb, repeat, flipY }; t.userData.renderer = renderer;                       // resolves once the picture is there (garment switch: nothing is shown untextured)

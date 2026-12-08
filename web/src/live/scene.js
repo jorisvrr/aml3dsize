@@ -13,9 +13,14 @@ import { loadGarment, HOODIE, KIND, fitDir } from "./garment.js";
 import { Bottoms } from "./bottoms.js";
 import { setLook, setPrints, texturesReady, uploadTextures } from "./textile.js";
 const Q0 = new URLSearchParams(location.search);   // ?texonce: pictures uploaded inside the first frame, as before phase 2.5 (comparison)
+// start files (performance phase 3, scripts/perf/glb-slim.mjs): the figure with its PNG pictures as lossless WebP (same pixels), and the outfit
+// without the meshes the page replaces at once (the glb's hoodie mesh, the scanned sneakers). ?glb=full: the original files; the earlier
+// hoodie (?garment=old) and the scanned sneakers (?shoes=scan) need the full outfit and get it.
+const FULL = Q0.get("glb") === "full", FIGURE = FULL ? "character_fashion.glb" : "character_fashion_w.glb";
+const OUTFIT = FULL || Q0.get("garment") === "old" || Q0.get("shoes") === "scan" ? "outfit.glb" : "outfit_lite.glb";
 import { ArmIK } from "./ik.js";
 import { HandPose, POSE, shapeHands, loadCuffs, bakeCuffs } from "./hands.js";
-import { GpuTrim } from "./trim.js";
+import { GpuTrim, lostContextObjects, forgetLostContext } from "./trim.js";
 import { shapeFace, on as faceOn } from "./face.js";
 import { loadRoom } from "./size.js";
 import { Contact } from "./contact.js";
@@ -66,8 +71,9 @@ export class LiveScene {
     // picture and uploads them again once the context is back; what was only ever rendered (the environment light) is made again here.
     // Meanwhile nothing is stepped or drawn; the page shows its veil (onContextLost / onContextRestored).
     this.lost = false;
-    this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; this.onContextLost?.(); }, false);
+    this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; this.lostObjs = lostContextObjects(this.app, this.bottoms); this.onContextLost?.(); }, false);
     this.canvas.addEventListener("webglcontextrestored", () => {
+      forgetLostContext(this.lostObjs); this.lostObjs = null;   // trim.js: the lost context's dispose listeners off, before anything is uploaded again
       this.app.studio?.restore?.(); this.lost = false; this.last = performance.now();
       if (this.app.ready) { try { this.renderer.compile(this.scene, this.camera); this.render(); } catch (err) { console.warn(err); } }
       this.onContextRestored?.();
@@ -88,10 +94,10 @@ export class LiveScene {
     track(0.05);
     app.studio = await createStudio(this.scene, this.renderer, this.quality, this.base);
     track(0.15);
-    app.character = await loadCharacter(`${this.base}/character_fashion.glb`, this.scene);
+    app.character = await loadCharacter(`${this.base}/${FIGURE}`, this.scene);
     if (faceOn()) app.face = await shapeFace(app.character, this.base);   // ?noface: the head before, for comparison
     track(0.45);
-    app.garment = await loadGarment(app, "aml_hoodie", this.quality, `${this.base}/outfit.glb`, this.kind);
+    app.garment = await loadGarment(app, "aml_hoodie", this.quality, `${this.base}/${OUTFIT}`, this.kind);
     if (!HOODIE && app.garment.slots.hoodie) await loadRoom(app.garment.slots.hoodie.mesh, this.base);   // room.bin and cuffs.bin belong to the earlier hoodie mesh only
     app.contact = new Contact(app);
     this.bottoms = new Bottoms(app, this.base, this);

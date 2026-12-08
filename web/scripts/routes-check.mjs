@@ -11,7 +11,7 @@ const get = async (u, h = { accept: "text/html" }) => { const r = await fetch(ba
 ok("/ signed out -> /password", (await get("/"))[1] === "/password", await get("/"));
 for (const id of IDS) { const r = await get(`/${id}`); ok(`/${id} signed out -> password, back to it after`, r[0] === 303 && r[1] === `/password?next=%2F${id}`, r); }
 ok("unknown page signed out -> /password (no next)", (await get("/whatever"))[1] === "/password");
-for (const u of ["/live/outfit.glb", "/live/dev/tee_r2.bin", "/page/thumbs/blue-tshirt.webp", "/live/dev/fit_tee/map.bin"]) ok(`${u} refused without password`, (await get(u, {}))[0] === 401);
+for (const u of ["/live/outfit_lite.glb", "/live/dev/tee_r2.bin", "/page/thumbs/blue-tshirt.webp", "/live/dev/fit_tee/map.bin"]) ok(`${u} refused without password`, (await get(u, {}))[0] === 401);
 ok("/password page served", (await get("/password"))[0] === 200);
 for (const t of ["//evil.com", "https://evil.com/x", "/\\evil.com", "/password", "javascript:alert(1)"]) { const r = await fetch(base + "/password", { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ password: PW, next: t }) }); ok(`return address ${t} -> first product only`, r.headers.get("location") === "/black-hoodie", r.headers.get("location")); }
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });

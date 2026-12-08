@@ -38,6 +38,7 @@ Run from `web/` against a running server (`PORT=4173`, or a live base URL as the
 
 - `web/`: the pages (Vite + three.js): `src/main.ts` page logic, `src/live/` the 3D scene, `src/products.json` products and size charts, `public/live/` 3D assets and solved fits, `public/page/` page pictures.
 - `server/`: password gate and static server for local use.
+- `web/archive/live/` (local only, not in this repository and not in the build): earlier asset versions behind debug switches (`?glb=full`, `?mesh=full`, `?garment=old`, `?light=before`, …) and the shoe-check control fixture. The Vite dev server serves them, and `server/serve.mjs` with `ARCHIVE=1`.
 - `source/character/`: editable source of the AGPL figure (required by its licence, see below).
 - Earlier versions behind debug switches (`?face=…`, `?garment=k2|old`, `?rev=r1`, `?jeans=r2`, `?trousers=fine`) are not in this repository; their files are kept locally.
 - `docs/`: notes on assets, sizing, collection and the hand-off log. Their screenshots and videos are kept locally, not in this repository.

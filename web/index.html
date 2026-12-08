@@ -6,9 +6,12 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#ffffff">
   <title>À Main Levée (private demo)</title>
+  <!-- site icon: the head of the Nolita tiger (web/public/page/nolita-tiger-black.webp), cut out and scaled, on white -->
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="preload" href="/page/BebasNeue-Regular.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="/live/character_fashion.glb" as="fetch" type="model/gltf-binary" crossorigin>
-  <link rel="preload" href="/live/outfit.glb" as="fetch" type="model/gltf-binary" crossorigin>
+  <!-- No early download of the two 3D start files (performance phase 3, 9 Dec 2026). A <link rel="preload" as="fetch"> was downloaded
+       twice in WebKit (never reused for the loader's own request), and an early fetch in this place was no faster than letting the loader
+       ask (Chrome equal; WebKit ~0.1 s slower): the module script asks for them within ~50 ms anyway. docs/perf/phase3/RAPPORT.md §3 -->
 </head>
 <body>
   <!-- Focused demo: only the 3D viewer, the size list and the Sizing row work. Everything else is drawn as plain text/pictures
