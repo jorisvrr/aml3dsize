@@ -54,9 +54,10 @@ const glide = await p.evaluate(async () => { const o = window.app.orbit, rows = 
   await new Promise((r) => { const f = () => { rows.push({ t: performance.now() - t0, yaw: o.yaw, pitch: o.pitch, dist: o.dist, ty: o.target.y, tw: !!o.tween }); performance.now() - t0 < 1400 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); return rows; });
 const end = glide.findIndex((r) => !r.tw), endMs = end > 0 ? glide[end].t : -1;
 const prog = glide.map((r) => Math.abs(r.dist - home().dist) + Math.abs(r.pitch - s0.pitch) + Math.abs(Math.atan2(Math.sin(r.yaw - s0.yaw), Math.cos(r.yaw - s0.yaw))) + Math.abs(r.ty - home().target[1]));
-const steps = prog.slice(1).map((v, i) => prog[i] - v), maxStep = Math.max(...steps.slice(0, Math.max(1, end))), total = prog[0];
+// steps per 60 Hz frame (16.7 ms), so the test means the same at any frame rate (8 Dec 2026: headless Chrome at 30 fps doubled every step)
+const steps = prog.slice(1).map((v, i) => (prog[i] - v) * 16.7 / Math.max(1, glide[i + 1].t - glide[i].t)), maxStep = Math.max(...steps.slice(0, Math.max(1, end))), total = prog[0];
 ok("glide lasts ~0.7-0.9 s", endMs > 650 && endMs < 1000, { endMs: Math.round(endMs) });
-ok("glide is monotonic and gentle (no jump: largest frame step < 8% of the way; first and last steps small)", steps.every((d) => d > -1e-4) && maxStep < total * 0.08 && steps[0] < total * 0.02 && steps[Math.max(0, end - 1)] < total * 0.03, { total: +total.toFixed(3), maxStep: +maxStep.toFixed(4), first: +steps[0].toFixed(4), last: +steps[Math.max(0, end - 1)].toFixed(4) });
+ok("glide is monotonic and gentle (no jump: largest step per 16.7 ms < 8% of the way; first and last steps small)", steps.every((d) => d > -1e-4) && maxStep < total * 0.08 && steps[0] < total * 0.02 && steps[Math.max(0, end - 1)] < total * 0.03, { total: +total.toFixed(3), maxStep: +maxStep.toFixed(4), first: +steps[0].toFixed(4), last: +steps[Math.max(0, end - 1)].toFixed(4) });
 const s2 = await snap();
 ok("camera = the product's start view", same(camOf(s2), home()), camOf(s2));
 ok("fit kept: body, size, controls, summary", s2.fit?.h === DH && s2.fit?.build === DB && s2.fit?.size === DS && s2.h === String(DH) && s2.hOut === `${DH} cm` && s2.sizeLabel === DS && !s2.cover && s2.builds === s1.builds && s2.sum === s1.sum && s2.label === s1.label, s2);
