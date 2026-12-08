@@ -17,7 +17,7 @@ for (const t of ["//evil.com", "https://evil.com/x", "/\\evil.com", "/password",
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const login = async (p) => { await p.fill("#pw", PW); await Promise.all([p.waitForNavigation(), p.keyboard.press("Enter")]); };
 const ready = (p) => p.waitForSelector('body[data-ready="true"]', { timeout: 120000 });
-const state = (p) => p.evaluate(() => ({ path: location.pathname, title: document.getElementById("pTitle").textContent, price: document.getElementById("pPrice").textContent, kind: window.app?.garment?.kind, product: window.app?.product, cards: [...document.querySelectorAll("#cards a")].map((a) => a.getAttribute("href")), chart: [...document.querySelectorAll("#chart thead th")].map((t) => t.textContent), veil: getComputedStyle(document.getElementById("veil")).opacity }));
+const state = (p) => p.evaluate(() => ({ path: location.pathname, title: document.getElementById("pTitle").textContent, price: document.getElementById("pPrice").textContent, kind: window.app?.garment?.kind, bkind: window.live?.bottoms?.kind ?? null, product: window.app?.product, cards: [...document.querySelectorAll("#cards a")].map((a) => a.getAttribute("href")), chart: [...document.querySelectorAll("#chart thead th")].map((t) => t.textContent), veil: getComputedStyle(document.getElementById("veil")).opacity }));
 // 2. login lands on the first product; a protected link returns to that product; signed in, /password and / skip ahead
 let c = await b.newContext({ viewport: { width: 1280, height: 900 } }), p = await c.newPage();
 await p.goto(base + "/"); ok("fresh browser: password page", !!(await p.$("#pw")) && p.url().endsWith("/password"));
@@ -34,7 +34,7 @@ await ready(p);
 for (const pr of P) {
   await p.goto(`${base}/${pr.id}?debug&noadapt`); await ready(p); const s = await state(p);
   const others = P.filter((x) => x.id !== pr.id).map((x) => `/${x.id}`);
-  ok(`/${pr.id}: garment, name, price, sizes, cards`, s.kind === pr.garment && s.product === pr.id && s.title === pr.title && s.price === pr.price && JSON.stringify(s.chart) === JSON.stringify(pr.sizes) && JSON.stringify(s.cards) === JSON.stringify(others) && s.veil === "0", s.kind + " " + s.title);
+  ok(`/${pr.id}: garment, name, price, sizes, cards`, (pr.part === "bottom" ? s.bkind === pr.garment && s.product === "black-hoodie" : s.kind === pr.garment && s.product === pr.id) && s.title === pr.title && s.price === pr.price && JSON.stringify(s.chart) === JSON.stringify(pr.sizes) && JSON.stringify(s.cards) === JSON.stringify(others) && s.veil === "0", (pr.part === "bottom" ? s.bkind : s.kind) + " " + s.title);
   await p.screenshot({ path: `${out}/page_${pr.id}.jpg`, quality: 80 });
 }
 await p.reload(); await ready(p); ok("refresh keeps the product", (await state(p)).path === `/${P.at(-1).id}`);
