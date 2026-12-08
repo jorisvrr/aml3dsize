@@ -4,11 +4,13 @@
 //   drag the hoodie anywhere else   -> fabric pull (cloth proxy, settles back)
 //   drag the background             -> walk around the model;  wheel / pinch -> closer
 import * as THREE from "three";
+import { layerTop } from "./layer.js";
 import { createRenderer, createStudio } from "./stage.js";
 import { OrbitRig } from "./camera.js";
 import { loadCharacter } from "./character.js";
 import { Input } from "./input.js";
 import { loadGarment, HOODIE, KIND, fitDir } from "./garment.js";
+import { Bottoms } from "./bottoms.js";
 import { setLook, setPrints, texturesReady } from "./textile.js";
 import { ArmIK } from "./ik.js";
 import { HandPose, POSE, shapeHands, loadCuffs, bakeCuffs } from "./hands.js";
@@ -78,6 +80,7 @@ export class LiveScene {
     app.garment = await loadGarment(app, "aml_hoodie", this.quality, `${this.base}/outfit.glb`, this.kind);
     if (!HOODIE && app.garment.slots.hoodie) await loadRoom(app.garment.slots.hoodie.mesh, this.base);   // room.bin and cuffs.bin belong to the earlier hoodie mesh only
     app.contact = new Contact(app);
+    this.bottoms = new Bottoms(app, this.base, this);
     app.fit = this.fitFor(this.kind);
     track(0.9);
     app.hands = new URLSearchParams(location.search).has("nohands") ? null : new HandPose(app.character);   // ?nohands: the version before, for comparison only
@@ -143,8 +146,16 @@ export class LiveScene {
 
   // camera straight to a view (no glide, no leftover spin): { yaw, pitch, dist, target: [x, y, z] }
   setView(v) {
-    const o = this.orbit; o.yaw = o.goal.yaw = v.yaw; o.pitch = o.goal.pitch = v.pitch; o.dist = o.goal.dist = v.dist;
+    const o = this.orbit; o.tween = null; o.yaw = o.goal.yaw = v.yaw; o.pitch = o.goal.pitch = v.pitch; o.dist = o.goal.dist = v.dist;
     o.target.set(...v.target); o.goalTarget.set(...v.target); o.vel.yaw = o.vel.pitch = 0; o.dragging = false; o.idleTime = 0; o.update(0);
+  }
+
+  // the reset button: only the camera goes back to this product's start view (position, target, angle, zoom), in a short glide.
+  // Product, size, body, pose, cloth and idle are left exactly as they are. Reduced motion: at once.
+  resetCamera(view = this.view0) {
+    if (!view) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) this.setView(view);
+    else this.orbit.glideTo(view, 800);
   }
 
   // back to the first-load state of the viewer for this product: camera, arms, cloth, idle from its start. Body and size: the page
@@ -187,6 +198,12 @@ export class LiveScene {
     app.product = p.id; return true;
   }
   productWant = 0;
+  // trousers: AML denim / sweatpants ("denim" | "sweat") in place of the blue jeans, or null for the blue jeans; { size, h, build } as for a top.
+  // Loaded, fitted and compiled out of sight; a newer call wins (false: overtaken).
+  // after the trousers change (or the top under them was fitted again): the top is put over the trousers actually shown (layer.js)
+  async setBottom(kind, fit) { const ok = await this.bottoms.set(kind, fit); if (ok) layerTop(this.app, this.bottoms); return ok; }
+  bottomNote(kind, fit) { return this.bottoms.note(kind, fit); }
+  bottomWorn(kind) { return this.bottoms.worn(kind); }
   fitNote() { return this.app.fit?.note?.() || ""; }
 
   render() {
@@ -222,7 +239,7 @@ export class LiveScene {
     const now = performance.now();
     const dt = Math.min((now - this.last) / 1000, 1 / 20);
     this.last = now;
-    if (!document.hidden && this.visible) {
+    if (!document.hidden && this.visible && !this.paused) {      // paused: a flat lay covers the viewer; the same loop goes on, idle, pose and camera wait where they are
       if (this.app.ready && this.app.frameMs.length > 30) this.adapt(dt);
       this.step(dt);
       this.render();

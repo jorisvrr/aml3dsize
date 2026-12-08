@@ -68,6 +68,7 @@ export class Input {
       this.grab = this.app.garment.cloth.grab(hit);
     } else {
       this.mode = "camera";
+      this.app.orbit.stopGlide?.();
       this.app.orbit.dragging = true;
     }
     this.stats.grabs[this.mode === "pinch" ? "camera" : this.mode]++;

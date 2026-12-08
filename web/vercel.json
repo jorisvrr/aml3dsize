@@ -26,7 +26,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(black-hoodie|grey-hoodie|green-hoodie|taupe-tshirt|blue-tshirt|white-longsleeve|black-longsleeve)",
+      "source": "/(black-hoodie|grey-hoodie|green-hoodie|taupe-tshirt|blue-tshirt|white-longsleeve|black-longsleeve|washed-black-denim|black-sweatpants)",
       "destination": "/index.html"
     }
   ]

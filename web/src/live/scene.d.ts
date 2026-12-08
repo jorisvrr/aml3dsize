@@ -11,12 +11,17 @@ export type View = { yaw: number; pitch: number; dist: number; target: [number, 
 export declare class LiveScene {
   setView(v: View): void;
   reset(v?: View | null): void;
+  resetCamera(v?: View | null): void;
   constructor(host: HTMLElement, opts?: { base?: string; kind?: string; view?: View | null; onProgress?: (p: number) => void });
   app: LiveApp;
   canvas: HTMLCanvasElement;
+  paused?: boolean;
   load(): Promise<LiveApp>;
   setSize(size: string): void;
   setFit(next: { h?: number | null; build?: string; size?: string }): Promise<boolean>;
   fitNote(): string;
   setProduct(p: { id: string; garment: string; look: string; prints?: unknown[] }, fit?: { h: number | null; build: string; size: string } | null): Promise<boolean>;
+  setBottom(kind: string | null, fit: { h: number | null; build: string; size: string }): Promise<boolean>;
+  bottomNote(kind: string, fit: { h: number | null; build: string; size: string }): string;
+  bottomWorn(kind: string): { h: number | null; build: string | null; size: string } | null;
 }

@@ -1,5 +1,5 @@
 {
-  "_note": "Hoodie prices from the client brief; T-shirt and long-sleeve names, prices, colours and fabric from the original AML product pages (4 Dec 2026). Not official AML product pages. Charts: black hoodie from the AML size guide; grey hoodie assumed the same cut; T-shirts from the Oversized T-Shirt chart (no XS column, no own Château chart); long sleeves from the Oversized Cropped Long Sleeve chart. thumb: front flat lay (T-shirts and long sleeves cut from the AML product pages, hoodies from the generated draft sheet). prints: placement in metres of the size-M pattern (see docs/COLLECTION.md); missing artwork = no print. sizes3d: sizes that exist in 3D.",
+  "_note": "Hoodie prices from the client brief; T-shirt and long-sleeve names, prices, colours and fabric from the original AML product pages (4 Dec 2026). Not official AML product pages. Charts: black hoodie from the AML size guide; grey hoodie assumed the same cut; T-shirts from the Oversized T-Shirt chart (no XS column, no own Château chart); long sleeves from the Oversized Cropped Long Sleeve chart. thumb: front flat lay (T-shirts and long sleeves cut from the AML product pages, hoodies from the generated draft sheet). prints: placement in metres of the size-M pattern (see docs/COLLECTION.md); missing artwork = no print. sizes3d: sizes that exist in 3D. Trousers (part: bottom): names, prices ($200 denim, $110 sweatpants, client handoff 7 Dec) and charts from the AML Patchwork Denim and Straight Leg Sweatpants charts (the source's own “36±” kept; the chart's denim columns jump from 32–34 to 36±). keys3d: size label -> simulated size. Shown with the black hoodie (or the top chosen before) as the top.",
   "products": [
     {
       "id": "black-hoodie",
@@ -112,7 +112,7 @@
       "prints": []
     },
     {
-      "id": "green-hoodie",
+      "id": "green-hoodie", "flats": ["front", "back"],
       "title": "AML / Nolita Tiger ‘Green’ Hoodie",
       "short": "Green Hoodie",
       "price": "",
@@ -167,7 +167,7 @@
       "prints": []
     },
     {
-      "id": "taupe-tshirt",
+      "id": "taupe-tshirt", "flats": ["front", "back"],
       "title": "AML / Château Levée ‘Washed Portabella’ Boxy T-Shirt",
       "short": "Château Levée Boxy T-Shirt",
       "price": "$90",
@@ -210,10 +210,19 @@
         ]
       },
       "thumb": "/page/thumbs/taupe-tshirt.webp",
-      "prints": []
+      "prints": [
+        {
+          "art": "print_chateau",
+          "panel": "F",
+          "cx": 0,
+          "top": -0.235,
+          "width": 0.34,
+          "aspect": 0.444
+        }
+      ]
     },
     {
-      "id": "blue-tshirt",
+      "id": "blue-tshirt", "flats": ["front", "back"],
       "title": "AML / Nolita Tiger ‘Washed Frost’ Oversized T-Shirt",
       "short": "Nolita Tiger Oversized T-Shirt",
       "price": "$90",
@@ -260,9 +269,9 @@
         {
           "art": "print_chest",
           "panel": "F",
-          "cx": 0.147,
-          "top": -0.21,
-          "width": 0.185
+          "cx": 0.125,
+          "top": -0.222,
+          "width": 0.15
         },
         {
           "art": "print_back",
@@ -275,7 +284,7 @@
       ]
     },
     {
-      "id": "white-longsleeve",
+      "id": "white-longsleeve", "flats": ["front", "back"],
       "title": "AML / Nolita Tiger Skeleton ‘Optic White’ Long Sleeve",
       "short": "Nolita Tiger Skeleton Long Sleeve, Optic White",
       "price": "$110",
@@ -330,7 +339,7 @@
       "prints": []
     },
     {
-      "id": "black-longsleeve",
+      "id": "black-longsleeve", "flats": ["front", "back"],
       "title": "AML / Nolita Tiger Skeleton ‘Jet Black’ Long Sleeve",
       "short": "Nolita Tiger Skeleton Long Sleeve, Jet Black",
       "price": "$110",
@@ -383,6 +392,143 @@
       },
       "thumb": "/page/thumbs/black-longsleeve.webp",
       "prints": []
+    },
+    {
+      "id": "washed-black-denim", "flats": ["front"],
+      "title": "AML / Nolita Tiger ‘Washed Black’ Patchwork Denim",
+      "short": "Washed Black Patchwork Denim",
+      "price": "$200",
+      "garment": "denim",
+      "part": "bottom",
+      "look": "",
+      "prints": [],
+      "sizes": [
+        "26–28",
+        "28–30",
+        "30–32",
+        "32–34",
+        "36±"
+      ],
+      "sizes3d": [
+        "26–28",
+        "28–30",
+        "30–32",
+        "32–34",
+        "36±"
+      ],
+      "keys3d": {
+        "26–28": "W26",
+        "28–30": "W28",
+        "30–32": "W30",
+        "32–34": "W32",
+        "36±": "W36"
+      },
+      "defaultSize": "30–32",
+      "guideTitle": "Patchwork Denim",
+      "desc": "100% organic cotton, a loose fit black washed and treated denim. These run on the larger side, <u>we recommend sizing down</u> if caught between sizes. Featuring 7 hand sewn patches.",
+      "guide": {
+        "Outseam": [
+          "108 cm",
+          "109 cm",
+          "110 cm",
+          "111 cm",
+          "112 cm"
+        ],
+        "Flat waist": [
+          "36 cm",
+          "38.5 cm",
+          "41 cm",
+          "43.5 cm",
+          "46 cm"
+        ],
+        "Inseam": [
+          "82.5 cm",
+          "82.5 cm",
+          "82.5 cm",
+          "82.5 cm",
+          "82.5 cm"
+        ],
+        "Front rise": [
+          "26 cm",
+          "27 cm",
+          "28 cm",
+          "29 cm",
+          "30 cm"
+        ],
+        "Flat thigh": [
+          "33.5 cm",
+          "35 cm",
+          "36.5 cm",
+          "38 cm",
+          "39.5 cm"
+        ]
+      },
+      "thumb": "/page/thumbs/washed-black-denim.webp"
+    },
+    {
+      "id": "black-sweatpants", "flats": ["front"],
+      "title": "AML / Nolita Tiger ‘Black’ Straight Leg Sweatpants",
+      "short": "Black Straight Leg Sweatpants",
+      "price": "$110",
+      "garment": "sweat",
+      "part": "bottom",
+      "look": "",
+      "prints": [],
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "sizes3d": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "XXL"
+      ],
+      "defaultSize": "M",
+      "guideTitle": "Straight Leg Sweatpants",
+      "desc": "Matte black straight leg sweatpants with an elastic drawstring waist, side pockets and open hems. Golden-orange tiger on the left thigh.",
+      "guide": {
+        "Waist": [
+          "28–30",
+          "30–32",
+          "32–34",
+          "34–36",
+          "36±"
+        ],
+        "Outseam": [
+          "102.5 cm",
+          "105 cm",
+          "107.5 cm",
+          "110 cm",
+          "112.5 cm"
+        ],
+        "Flat waist": [
+          "37.5 cm",
+          "40 cm",
+          "42.5 cm",
+          "45 cm",
+          "47.5 cm"
+        ],
+        "Flat thigh": [
+          "37 cm",
+          "38 cm",
+          "39 cm",
+          "40 cm",
+          "41 cm"
+        ],
+        "Flat hem": [
+          "23.5 cm",
+          "24 cm",
+          "24.5 cm",
+          "25 cm",
+          "25.5 cm"
+        ]
+      },
+      "thumb": "/page/thumbs/black-sweatpants.webp"
     }
   ]
 }

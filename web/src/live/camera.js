@@ -20,8 +20,26 @@ export class OrbitRig {
     this.update(0);
   }
 
+  // glide to a view ({ yaw, pitch, dist, target }) over ms, ease-in-out, from wherever the camera is now (also halfway through an
+  // earlier glide). Only the camera moves. Any new camera input (drag, wheel, pinch) stops it where it is.
+  glideTo(v, ms = 800) {
+    const from = { yaw: this.yaw, pitch: this.pitch, dist: this.dist, target: this.target.clone() };
+    const dy = Math.atan2(Math.sin(v.yaw - from.yaw), Math.cos(v.yaw - from.yaw));   // the short way round
+    this.tween = { from, to: { yaw: from.yaw + dy, pitch: v.pitch, dist: v.dist, target: new THREE.Vector3(...v.target) }, t: 0, ms };
+    this.vel.yaw = this.vel.pitch = 0;
+    this.dragging = false;
+  }
+
+  stopGlide() {
+    if (!this.tween) return;
+    this.tween = null;
+    Object.assign(this.goal, { yaw: this.yaw, pitch: this.pitch, dist: this.dist });
+    this.goalTarget.copy(this.target);
+  }
+
   // background drag (pixels)
   rotateBy(dx, dy, dtMs = 16) {
+    this.stopGlide();
     const k = 0.0052;
     this.goal.yaw -= dx * k;
     this.goal.pitch = clamp(this.goal.pitch + dy * k * 0.7, this.limits.pitchMin, this.limits.pitchMax);
@@ -36,6 +54,7 @@ export class OrbitRig {
 
   // zoom towards a world point (the surface under the pointer), factor < 1 moves closer
   zoom(factor, focus) {
+    this.stopGlide();
     const before = this.goal.dist;
     this.goal.dist = clamp(this.goal.dist * factor, this.limits.distMin, this.limits.distMax);
     const t = before > 0 ? 1 - this.goal.dist / before : 0;
@@ -52,7 +71,18 @@ export class OrbitRig {
   }
 
   update(dt) {
-    const g = this.goal;
+    const g = this.goal, tw = this.tween;
+    if (tw) {
+      tw.t += dt * 1000;
+      const u = Math.min(1, tw.t / tw.ms), k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;   // ease in-out (cubic)
+      this.yaw = g.yaw = tw.from.yaw + (tw.to.yaw - tw.from.yaw) * k;
+      this.pitch = g.pitch = tw.from.pitch + (tw.to.pitch - tw.from.pitch) * k;
+      this.dist = g.dist = tw.from.dist + (tw.to.dist - tw.from.dist) * k;
+      this.target.lerpVectors(tw.from.target, tw.to.target, k); this.goalTarget.copy(this.target);
+      if (u >= 1) this.tween = null;
+      this.place();
+      return;
+    }
     if (!this.dragging) {
       // inertia after a flick
       g.yaw += this.vel.yaw;
@@ -66,6 +96,10 @@ export class OrbitRig {
     this.pitch += (g.pitch - this.pitch) * a;
     this.dist += (g.dist - this.dist) * a;
     this.target.lerp(this.goalTarget, a);
+    this.place();
+  }
+
+  place() {
     const cp = Math.cos(this.pitch);
     this.camera.position.set(
       this.target.x + Math.sin(this.yaw) * cp * this.dist,

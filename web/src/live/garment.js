@@ -8,6 +8,8 @@ import { GarmentSize } from "./size.js";
 import { ArmClearance } from "./clear.js";
 import { loadArmShape } from "./armshape.js";
 import { occludable } from "./contact.js";
+import { replaceShoes, shoeChoice } from "./shoes.js";
+import { addInterior } from "./interior.js";
 
 // Hoodie version. k2 = the rebuilt hoodie (own mesh, own weights, own room values, own maps: none of the files made for the earlier
 // mesh apply to it). ?garment=old shows the earlier hoodie with its own corrections (cuffs.bin, room.bin).
@@ -38,11 +40,14 @@ async function newHoodie(mesh, base, name) {
 }
 
 // Jeans: three broad bumps flattened (front bulge under the hem, ledge on the back thigh, dent at the hip); ?jeans=before shows them.
+// r3 (default): r2 + the lower legs dropped again onto the sneakers (visual-match/work/collection/trousers/jfix.py), so the front hem lies
+// outside the shoe over the tongue and laces instead of behind the tongue; ?jeans=r2 shows the version before.
 async function flattenJeans(mesh, base) {
-  if (new URLSearchParams(location.search).get("jeans") === "before") return;
-  const buf = await fetch(`${base}/jeans_r2.bin`).then((r) => { if (!r.ok) throw new Error(`jeans_r2.bin ${r.status}`); return r.arrayBuffer(); });
+  const q = new URLSearchParams(location.search).get("jeans"); if (q === "before") return;
+  const file = q === "r2" ? "jeans_r2.bin" : "jeans_r3.bin";
+  const buf = await fetch(`${base}/${file}`).then((r) => { if (!r.ok) throw new Error(`${file} ${r.status}`); return r.arrayBuffer(); });
   const h = new Uint32Array(buf, 0, 1)[0], man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, h))), g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, o = 4 + h;
-  if (P.count !== man.n) throw new Error("jeans_r2.bin does not belong to these jeans");
+  if (P.count !== man.n) throw new Error(`${file} does not belong to these jeans`);
   const f = (A) => { const x = new Float32Array(A.count * 3); for (let i = 0; i < A.count; i++) { x[3 * i] = A.getX(i); x[3 * i + 1] = A.getY(i); x[3 * i + 2] = A.getZ(i); } return x; }, p = f(P), n = f(N);
   const ids = new Uint32Array(buf, o, man.m), dp = new Int16Array(buf, o + 4 * man.m, man.m * 3), dn = new Int16Array(buf, o + 10 * man.m, man.m * 3), s = man.scale / 32767;
   for (let i = 0; i < man.m; i++) for (let k = 0; k < 3; k++) { p[3 * ids[i] + k] += dp[3 * i + k] * s; n[3 * ids[i] + k] = dn[3 * i + k] / 32767; }
@@ -89,6 +94,11 @@ export async function loadGarment(app, _name, quality, url = "/live/outfit.glb",
     meshes[o.name] = o;
   });
   if (NEWMESH && meshes.Jeans) await flattenJeans(meshes.Jeans, base);
+  if (meshes.Jeans && new URLSearchParams(location.search).get("interior") !== "off") addInterior(meshes.Jeans);   // the inside of the leg openings (?interior=off: before)
+  if (shoeChoice() !== "scan") {             // the fitted canvas sneakers in place of the scans (kept in outfit.glb: ?shoes=scan)
+    const made = await replaceShoes(app, base, root);
+    if (made) { for (const k of Object.keys(meshes)) if (!meshes[k].parent) delete meshes[k]; for (const m of [...made.L, ...made.R]) meshes[m.name] = m; }
+  }
   const parent = tmpl.parent;
   const capsules = buildCapsules(app.character);
 
@@ -127,7 +137,7 @@ export async function loadGarment(app, _name, quality, url = "/live/outfit.glb",
   const slot = (k) => { if (!want.has(k)) { const p = make(k).then((s) => (slots[k] = s)); p.catch(() => want.delete(k)); want.set(k, p); } return want.get(k); };
 
   const g = {
-    root, meshes, capsules, kind: null, hoodie: null, cloth: null, size: null, clear: null, arms: null, slots,
+    root, meshes, capsules, kind: null, hoodie: null, cloth: null, size: null, clear: null, arms: null, slots, tmpl, parent, base,   // tmpl / parent: the shared skeleton and its place (trousers bind to it too)
     prepare: slot,                                   // load a garment without showing it
     // show this garment: the one before is taken off the figure, its drag let go and its cloth stopped (kept loaded for coming back)
     async use(k) {

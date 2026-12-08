@@ -7,19 +7,22 @@ export async function loadArmShape(app, mesh, url) {
   const buf = await fetch(url).then((r) => { if (!r.ok) throw new Error(`${url} ${r.status}`); return r.arrayBuffer(); });
   const n = new Uint32Array(buf, 0, 1)[0], man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o = 4 + n, K = man.poses.length;
   const use = new Uint32Array(buf, o, man.m), q = new Int16Array(buf, o + 4 * man.m, man.m * K * 3);
-  // rows of 2048 texels; a point's block number sits in a small index texture (0 = no correction)
-  const W = 2048, hI = Math.ceil(man.n / W), ix = new Float32Array(W * hI), H = Math.ceil(((man.m + 1) * K) / W), px = new Int16Array(W * H * 4);
+  // rows of 2048 texels; a point's block number is a vertex attribute (0 = no correction). It was a second texture: with the bones,
+  // cloth, occlusion, knit and print maps the hoodie's shader then asked for 20 texture units where phones and this GPU give 16
+  const W = 2048, ix = new Float32Array(man.n), H = Math.ceil(((man.m + 1) * K) / W), px = new Int16Array(W * H * 4);
   for (let i = 0; i < man.m; i++) { ix[use[i]] = i + 1; for (let k = 0; k < K; k++) { const s = (i * K + k) * 3, d = ((i + 1) * K + k) * 4; px[d] = q[s]; px[d + 1] = q[s + 1]; px[d + 2] = q[s + 2]; } }
   const half = new Uint16Array(px.length); for (let i = 0; i < px.length; i++) half[i] = THREE.DataUtils.toHalfFloat(px[i] / 32767 * man.scale);
-  const tI = new THREE.DataTexture(ix, W, hI, THREE.RedFormat, THREE.FloatType), tD = new THREE.DataTexture(half, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
-  for (const t of [tI, tD]) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
-  const u = { uArmIx: { value: tI }, uArmTx: { value: tD }, uArmL: { value: new Float32Array(K) }, uArmR: { value: new Float32Array(K) } };
+  if (mesh.geometry.attributes.position.count !== man.n) throw new Error(`${url}: ${man.n} points, the hoodie has ${mesh.geometry.attributes.position.count}`);
+  mesh.geometry.setAttribute("aArmId", new THREE.BufferAttribute(ix, 1));
+  const tD = new THREE.DataTexture(half, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
+  tD.minFilter = tD.magFilter = THREE.NearestFilter; tD.generateMipmaps = false; tD.needsUpdate = true;
+  const u = { uArmTx: { value: tD }, uArmL: { value: new Float32Array(K) }, uArmR: { value: new Float32Array(K) } };
   const patch = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
-uniform highp sampler2D uArmIx; uniform highp sampler2D uArmTx; uniform float uArmL[${K}]; uniform float uArmR[${K}];`)
+attribute float aArmId; uniform highp sampler2D uArmTx; uniform float uArmL[${K}]; uniform float uArmR[${K}];`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
-  { int id = int( texelFetch( uArmIx, ivec2( gl_VertexID % ${W}, gl_VertexID / ${W} ), 0 ).r + 0.5 );
+  { int id = int( aArmId + 0.5 );
     if ( id > 0 ) for ( int k = 0; k < ${K}; k ++ ) { float w = position.x > 0.0 ? uArmL[ k ] : uArmR[ k ]; if ( w > 0.001 ) { int t = id * ${K} + k; transformed += w * texelFetch( uArmTx, ivec2( t % ${W}, t / ${W} ), 0 ).xyz; } } }`);
   };
   for (const m of [mesh.material, mesh.customDepthMaterial]) if (m) { addPatch(m, "armshape", patch); m.needsUpdate = true; }

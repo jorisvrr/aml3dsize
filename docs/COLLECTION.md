@@ -10,9 +10,9 @@ Status 4 Dec 2026. Not merged, not deployed.
 | Heather Grey Hoodie `/grey-hoodie` | $160 | XS–XXL | same as the black hoodie (same cut assumed) | chest + back |
 | Nolita Tiger ‘Green’ Hoodie `/green-hoodie` | not supplied (none shown) | XS–XXL | same as the black hoodie (assumed: no own chart supplied) | chest + back, tiger in golden orange |
 | Nolita Tiger ‘Washed Frost’ Oversized T-Shirt `/blue-tshirt` | $90 | XS–XXL (3D S–XXL) | Oversized T-Shirt | chest + back (original artwork) |
-| Château Levée ‘Washed Portabella’ Boxy T-Shirt `/taupe-tshirt` | $90 | XS–XXL (3D S–XXL) | none supplied, uses the Oversized T-Shirt | **none: lettering missing** |
-| Nolita Tiger Skeleton ‘Optic White’ Long Sleeve `/white-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | **none: skeleton-tiger artwork missing** |
-| Nolita Tiger Skeleton ‘Jet Black’ Long Sleeve `/black-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | **none: skeleton-tiger artwork missing** |
+| Château Levée ‘Washed Portabella’ Boxy T-Shirt `/taupe-tshirt` | $90 | XS–XXL (3D S–XXL) | none supplied, uses the Oversized T-Shirt | front: Château À Main Levée lettering lifted from the sharpest product photo (no original file; `web/scripts/print_art.py`) |
+| Nolita Tiger Skeleton ‘Optic White’ Long Sleeve `/white-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | **none (unresolved): skeleton-tiger artwork missing; the product photos are too small to extract it (chest print ~55 × 35 px, lettering ~3 px high). An outline of the regular tiger was tried and withdrawn (7 Dec): it is not the skeleton print** |
+| Nolita Tiger Skeleton ‘Jet Black’ Long Sleeve `/black-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | **none (unresolved): skeleton-tiger artwork missing; the product photos are too small to extract it (chest print ~55 × 35 px, lettering ~3 px high). An outline of the regular tiger was tried and withdrawn (7 Dec): it is not the skeleton print** |
 
 - **Names and prices.** Names and prices of the T-shirts and long sleeves come from the original AML product pages (supplied 4 Dec 2026, kept in the git-ignored `source/collection/references/`); these override the earlier working names. Hoodie prices from the client brief.
 - **Data.** Everything is in `web/src/products.json`.
@@ -190,6 +190,7 @@ Both: knit gives way when pushed together (`comp=100`), self-contact 8 mm. Long-
 
 **Prints** (`print_uv.py` writes print coordinates into the meshes; placement per product in `products.json`, metres of the size-M pattern):
 - Measured on the Nolita reference: chest print 0.32 × body width, centred at 0.254 × body width on the wearer's left; back print 0.82 × body width. On the 58 cm panel: chest 18.5 cm wide at +14.7 cm, back 47.5 cm wide.
+- Washed Frost chest (7 Dec, user correction): 15 cm wide × 10 cm high (the user's estimate of the real print, 10 × 15 cm), centred 12.5 cm from the centre front on the wearer's left, top 22.2 cm under the panel top. The photo ratio above (0.32 × body width → 18.6 cm) is read from a small picture (print ~60 px) of a shirt cut longer than the chart (length/width 1.62 vs 1.27), so it is not a reliable size; the 19 cm of 7 Dec (c7f11c1) followed that ratio and went against the earlier request to make it smaller than 18.5 cm. In 3D the drop-shoulder sleeve covers the front beyond about 20–21 cm from the centre at chest height, so the print centre moved in from 14.7 to 12.5 cm to stay whole (print / front width 15 / 58 = 0.26).
 - The reference photo shows a longer T-shirt (length/width 1.62) than the chart (1.27), so the height of the prints is a compromise (chest top 21 cm, back top 13 cm under the panel top).
 - The prints reach beyond the fixed print zones of the grading (front ±13.5 cm, back ±15 cm), so they can stretch slightly between sizes.
 
@@ -201,9 +202,44 @@ Both: knit gives way when pushed together (`comp=100`), self-contact 8 mm. Long-
 
 **Checks** (scripts in `web/scripts/`): `routes-check.mjs` (password, routes, cards, back/forward, veil 1036 ms on a new mesh and 583 ms on a cached one, nothing wrong visible, text only under the veil) and `reset-check.mjs` (three resets in a row after rotate, zoom, cloth pulled, both arms, body and size changed; one animation loop) all pass. `product-pages.mjs` takes page and slider screenshots of every product.
 
+## Sneakers: “37 Shoe model” replaces the scans (4 Dec 2026)
+
+- **Why the scans went.** The old sneakers (scan in `outfit.glb`, `Shoe_L`/`Shoe_R`, ~30k points each) could not be improved in place:
+  laces fused into the upper, frayed sole edge, light baked into an unlit material (so roughness and lighting had no effect),
+  bits of the scan background (striped fabric, floor) inside the 1024² textures, and no separate parts to give their own materials.
+- **The source.** `37 Shoe model.blend` (project root, gitignored; never saved over): one canvas low-top: upper and tongue,
+  rubber cupsole with toe cap, foxing and two sole stripes, 9 lace strips, eyelets. The file has **no materials** (objects are
+  only named `Material.00x`; the 4 reference images point to a missing `D:/` folder). Author and licence are not in the file;
+  they were found on 7 Dec 2026 from the download itself: `~/Downloads/shoe-model-realistic-3d-sneaker.zip` (contains
+  `source/37 Shoe model.blend`, byte-identical size) was downloaded from Sketchfab model `9a0bbbb955384ac68486c6cb3768ccb3`
+  (macOS "where from"). Sketchfab's public API for that model: **“Shoe Model | Realistic 3D Sneaker” by Taohid Animation
+  (sketchfab.com/taohidanimation), licence CC Attribution 4.0** (author must be credited, commercial use allowed), published
+  19 Jul 2025, https://sketchfab.com/3d-models/shoe-model-realistic-3d-sneaker-9a0bbbb955384ac68486c6cb3768ccb3. The page credit
+  names it, with "changed" (refitted, re-meshed, own materials).
+- **For the browser.** Subdivision 3–4 → 2 (laces 4 → 2, sole stripes and eyelets lighter): ~90k points → 15.6k per shoe
+  (31k for the pair, the scans were 59k). One file, `web/public/live/shoes_37.bin` (1.5 MB, behind the gate like the other assets).
+  Measured on the mobile setting: same draw time as the scans (~10–11 ms incl. GPU, 60 fps cap).
+- **Fit.** Scaled to 31.5 cm long (the scans were 31.6 cm), 12 % wider than drawn (the mannequin's foot is 10.7 cm wide; the
+  model is a slim shoe), sole on the floor, medial side (with the vents) inwards; right shoe mirrored. The model is an *empty*
+  shoe: its tongue hangs deep in the throat and the instep is low, so the foot came out through it. The upper, tongue and laces
+  are lifted onto the foot (as a worn shoe) with a smooth push field until no skin is left outside (exact inside test, 3 mm clearance);
+  the rubber only rises at the toe cap (≤ 1 cm). Body, skeleton, foot placement and idle are unchanged; the shoe is skinned to the
+  foot and toe bones with the foot's own weights. Ground contact (standing pose): lowest point 0.1 / 1.2 mm (L/R) above the floor,
+  heel 1.5 mm, toe spring 5–7 mm as modelled; nothing below the floor.
+- **Materials (made for it, one colourway):** natural canvas with a woven normal map (plain weave, ~1.1 mm), off-white rubber,
+  black sole stripe, white cotton laces, metal eyelets; all lit (the scans were unlit).
+- **Trouser collision.** `tshell.py` now uses the upper and sole only (laces, eyelets and stripes lie on them) and takes the sole
+  edge straight into the floor; `tsolve.py` / `tfit.py` hold the cloth above a floor plane. Re-draped: denim W32 and sweat M
+  have **0** points inside body or shoes (before: 20 and 5, up to 19.5 mm) and none below the floor; the hems now rest on
+  the shoes (denim left hem up to ~11 cm on the vamp, a normal break) instead of lying flat around them.
+- **Backup.** `visual-match/work/collection/shoes/backup_2026-12-04_scan_sneakers/` (outfit.glb with the scans, their textures,
+  collision skins, drapes, size-grid fits, before pictures). `?shoes=scan` still shows the scans.
+- Tools: `work/collection/shoes` + `web/scripts/shoe-bind-dump.mjs`, `shoe-shots.mjs` (close-ups and trouser framing).
+
 ## Still to do
 
 1. **Artwork files**: skeleton-tiger chest and sleeve prints, Château lettering (see above).
 2. **Château chart** (and a check whether it needs its own, boxier pattern) and the T-shirt XS column.
 3. **Original hoodie flat-lays.**
 4. Long sleeve: the 4 unreliable size/body combinations.
+5. ~~Sneakers “37 Shoe model”: author and licence.~~ Done 7 Dec: Taohid Animation, CC BY 4.0 (see the sneaker section).

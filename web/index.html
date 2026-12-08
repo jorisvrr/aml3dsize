@@ -37,7 +37,17 @@
           <p class="loading" id="loading" role="status">Loading…</p>
           <p class="veil-fail" id="veilFail" hidden><span>This product could not be loaded.</span><button type="button" id="retry">Try again</button></p>
         </div>
-        <button type="button" class="hint3d" id="reset3d" aria-label="Reset 3D view" title="Reset 3D view"><img src="/page/rotate-3d.svg" width="18" height="18" alt="" draggable="false"></button>
+        <!-- image views: the product's own flat lays (only verified pictures; a side without one is not offered), and back to the 3D model -->
+        <!-- the chosen size / body has no 3D fit: the model is covered, never shown in the previous fit under the new labels -->
+        <div class="nopreview" id="noPreview" role="status" hidden><p id="noPreviewText"></p></div>
+        <div class="flat" id="flat" aria-hidden="true"><img id="flatImg" alt="" draggable="false"></div>
+        <div class="views" id="views" role="group" aria-label="Product views" hidden>
+          <button type="button" class="view-btn" data-view="front" aria-label="Front view" aria-pressed="false"><img alt="" width="44" height="44" draggable="false"></button>
+          <button type="button" class="view-btn" data-view="back" aria-label="Back view" aria-pressed="false"><img alt="" width="44" height="44" draggable="false"></button>
+          <button type="button" class="view-btn view-3d" data-view="3d" aria-label="3D view" aria-pressed="true">3D</button>
+        </div>
+        <p class="model-h" id="modelH" aria-hidden="true">Model · 188 cm</p>
+        <button type="button" class="hint3d" id="reset3d" aria-label="Reset camera" title="Reset camera"><img src="/page/rotate-3d.svg" width="18" height="18" alt="" draggable="false"></button>
       </div>
       <p class="photo-note" id="photoNote" aria-live="polite"></p>
     </section>
@@ -47,7 +57,19 @@
         <button type="button" id="sizeBtn" class="select-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sizeList"><span id="sizeLabel">Select Size</span><span class="cell" aria-hidden="true"><svg viewBox="0 0 14 8"><path d="m1 1 6 6 6-6"/></svg></span></button>
         <ul id="sizeList" class="select-list" role="listbox" aria-label="Size" tabindex="-1" hidden></ul>
       </div>
+      <!-- body settings (not clothing): the model's height and build, under the garment size; collapsed it shows the current values -->
+      <div class="model" id="model">
+        <button type="button" class="model-btn" id="modelBtn" aria-expanded="false" aria-controls="modelPanel"><span id="modelSum">Model: 188 cm · Demo model</span><span class="model-more">Model settings<span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></span></button>
+        <div class="model-panel fit" id="modelPanel" role="group" aria-label="Model settings: height and build of the model" hidden>
+          <div class="fit-row"><label for="fitH">Height</label><input id="fitH" type="range" min="160" max="200" step="1" value="188"><output id="fitHOut" for="fitH">188 cm</output></div>
+          <div class="fit-row"><span id="fitBL">Build</span><div class="seg" id="fitB" role="radiogroup" aria-labelledby="fitBL"><button type="button" role="radio" aria-checked="false" data-build="slim">Slim</button><button type="button" role="radio" aria-checked="false" data-build="average">Average</button><button type="button" role="radio" aria-checked="false" data-build="broad">Broad</button></div></div>
+          <p class="fit-title"><span class="fit-state" id="fitState" aria-live="polite"></span><button type="button" id="fitReset" disabled>Demo model</button></p>
+          <p class="gesture">Height and build only give a rough body shape; the preview is not a personal size recommendation.</p>
+        </div>
+      </div>
       <!-- always shown, for every size and body: the chart is reference data, the 3D fit is a simulation -->
+      <!-- shown only when the chosen size / body has no 3D fit yet: which fit the model wears instead (never another size silently) -->
+      <p class="fit-warn" id="fitWarn" role="status" hidden></p>
       <p class="gesture fit-disclaimer" id="fitDisclaimer">Fit preview is a calculated estimate based on the size chart and approximate body measurements. Actual fit and fabric drape may differ.</p>
       <div class="bag">Add to Bag</div>
     </section>
@@ -57,17 +79,9 @@
       <div class="row-open">
         <button type="button" class="row" id="sizingBtn" aria-expanded="false" aria-controls="sizing"><span>Sizing</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></button>
         <div class="sizing" id="sizing" role="region" aria-labelledby="sizingBtn" hidden>
-          <div class="fit" id="fit" role="group" aria-label="Approximate visual fit preview">
-            <p class="fit-title"><span>Fit preview</span><button type="button" id="fitReset" disabled>Demo model</button></p>
-            <div class="fit-row"><label for="fitH">Height</label><input id="fitH" type="range" min="160" max="200" step="1" value="188"><output id="fitHOut" for="fitH">188 cm</output></div>
-            <div class="fit-row"><span id="fitBL">Build</span><div class="seg" id="fitB" role="radiogroup" aria-labelledby="fitBL"><button type="button" role="radio" aria-checked="false" data-build="slim">Slim</button><button type="button" role="radio" aria-checked="false" data-build="average">Average</button><button type="button" role="radio" aria-checked="false" data-build="broad">Broad</button></div></div>
-            <p class="fit-state" id="fitState" aria-live="polite"></p>
-            <p class="gesture fit-disclaimer">Fit preview is a calculated estimate based on the size chart and approximate body measurements. Actual fit and fabric drape may differ.</p>
-            <p class="gesture">Height and build only give a rough body shape; the preview is not a personal size recommendation.</p>
-          </div>
           <h2>Size Guide</h2>
           <h3 id="guideTitle">Oversized Hoodies</h3>
-          <p class="gesture chart-source">Size chart: AML's measurements, given as reference data. The fit preview above is calculated from them.</p>
+          <p class="gesture chart-source">Size chart: AML's measurements, given as reference data. The fit preview is calculated from them.</p>
           <p class="desc" id="guideDesc">An oversized style, made from 100% organic 470gsm heavyweight french terry cotton, <u>designed to run large</u>. Size down for a more fitted look.</p>
           <div class="table-wrap" id="tableWrap" role="group" aria-label="Size chart"><table class="chart" id="chart"></table></div>
           <p class="gesture">On the model: drag an arm or the fabric, drag beside it to turn, scroll or pinch to zoom. On a phone, swipe to scroll the page; hold briefly, then drag to pull the fabric.</p>
@@ -88,7 +102,7 @@
   </section>
 
   <footer class="credits">
-    <p>Private concept demo. Not an official AML page; not commissioned or endorsed by AML. 3D: hoodie “Hoodie” by ShoyoX, jeans by sivayuce (unbranded), sneakers by alban (all CC BY 4.0, changed). Textures: Poly Haven (CC0). Figure: MB-Lab. Idle motion: Mixamo. Typeface: Bebas Neue (OFL). Icon: Lucide (ISC).</p>
+    <p>Private concept demo. Not an official AML page; not commissioned or endorsed by AML. 3D: hoodie “Hoodie” by ShoyoX, jeans by sivayuce (unbranded), sneakers “Shoe Model | Realistic 3D Sneaker” by Taohid Animation, earlier sneaker scan by alban (all Sketchfab, CC BY 4.0, changed). Textures: Poly Haven (CC0). Figure: MB-Lab. Idle motion: Mixamo. Typeface: Bebas Neue (OFL). Icon: Lucide (ISC).</p>
   </footer>
 
   <script type="module" src="/src/main.ts"></script>

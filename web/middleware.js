@@ -4,7 +4,7 @@
 export const config = { runtime: "edge" };
 
 // the product pages (the ids in src/products.json; also in vercel.json's rewrites); the first one is where a login lands by default
-const PRODUCT_PATHS = ["/black-hoodie", "/grey-hoodie", "/green-hoodie", "/taupe-tshirt", "/blue-tshirt", "/white-longsleeve", "/black-longsleeve"], HOME = PRODUCT_PATHS[0];
+const PRODUCT_PATHS = ["/black-hoodie", "/grey-hoodie", "/green-hoodie", "/taupe-tshirt", "/blue-tshirt", "/white-longsleeve", "/black-longsleeve", "/washed-black-denim", "/black-sweatpants"], HOME = PRODUCT_PATHS[0];
 const COOKIE = "aml_demo", SESSION_MS = 8 * 3600_000, MAX_ATTEMPTS = 12, WINDOW_MS = 60_000;
 const enc = new TextEncoder(), attempts = new Map();
 
