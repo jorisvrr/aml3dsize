@@ -1,5 +1,37 @@
+# secrets: only .env.example is tracked
 .env
+.env.*
+!.env.example
+.vercel/
+
+# dependencies, builds, caches
 node_modules/
 web/dist/
-.DS_Store
+dist/
+__pycache__/
+*.pyc
+.cache/
+*.tsbuildinfo
+
+# local-only working material (kept on disk, outside this repository)
+renders/
+backups/
+outreach/
+references/
+source/collection/
+visual-match/
+*.log
 *.blend1
+*.mov
+
+# check output, screenshots and recordings belong outside the repository
+web/scripts/out/
+docs/**/*.jpg
+docs/**/*.jpeg
+docs/**/*.png
+docs/**/*.mp4
+docs/**/*.webp
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,50 +1,46 @@
-# AML: live 3D Tiger Hoodie (private concept demo)
+# À Main Levée: 3D fitting room (private concept demo)
 
-This is an interactive product page for À Main Levée:
-- a mannequin plays a continuous idle animation in the washed-black Tiger Hoodie, with jeans and sneakers;
-- you can move its arms and pull the fabric directly on the model;
-- the camera turns and zooms with drag, scroll or pinch;
-- "Explore the fit" shows an illustrative S/M/L/XL comparison on the same body.
+Product pages for nine pieces of the AML collection (hoodies, T-shirts, long sleeves, Washed Black denim, sweatpants), each with a live 3D model:
+- the model wears the piece in the chosen size, made from AML's size charts;
+- height (160–200 cm) and build (slim / average / broad) of the model can be changed;
+- turn, zoom, pull the fabric or move an arm; the reset button returns the camera;
+- front / back flat lays next to the 3D view where pictures exist.
 
-There are no visible controls; the model is the interface. The page sits behind a password gate.
+The fit shown is a calculated estimate, not a size recommendation. Trouser sizes or bodies without a checked 3D fit are marked in the size list ("No 3D for this model") and the model is covered with a note instead of showing another fit.
 
-It is a private concept demo: not an official AML page, and not commissioned or endorsed by AML. Size variations are
-illustrative, not AML's size chart.
+It is a private concept demo: not an official AML page, and not commissioned or endorsed by AML. The pages sit behind a password gate.
 
 ## Run locally
 
 ```sh
 cp .env.example .env          # set DEMO_PASSWORD (the private gate password)
-cd web && npm install && npm run build
+cd web && npm ci && npm run build
 cd .. && node --env-file=.env server/serve.mjs     # http://127.0.0.1:4173
 ```
 
-The project path may contain `::`, which breaks `npm run` binary lookup, so the scripts call `node ./node_modules/...`
-directly.
+The project path may contain `::`, which breaks `npm run` binary lookup, so the scripts call `node ./node_modules/...` directly. Deployed on Vercel from `web/` (`web/vercel.json`, `web/middleware.js` for the gate).
 
-**Keep this repository private.** It contains AML's artwork (`web/public/live/outfit.glb`,
-`docs/demo-recording.mp4`), used without public permission. See ATTRIBUTION.md. A screen recording of the demo is in
-`docs/demo-recording.mp4`, as an alternative to the live page.
+## Checks
 
-## Verify
+Run from `web/` against a running server (`PORT=4173`, or a live base URL as the last argument where supported); they sign in with `DEMO_PASSWORD` from `.env` and never print it. Most take an output folder for screenshots.
 
-`cd web && node --env-file=../.env scripts/verify-live.mjs` runs in installed Chrome, through the gate. It checks:
-- load time and transfer size;
-- idle animation, arm limits (including extreme drags), fabric pull and recovery;
-- orbit, zoom, the four sizes and repeated interactions;
-- mobile touch and pinch;
-- console errors.
-
-Results go to `renders/browser/live/`.
+- `deploy-check.mjs`: is the built version live.
+- `gate-check.mjs`, `routes-check.mjs`, `serve-check.mjs`, `net-404.mjs`: password gate, routes, what the browser loads, failed requests.
+- `coverage-check.mjs`: every product opens with a working 3D preview; unsupported trouser combinations marked and covered.
+- `views-check.mjs`, `trouser-views.mjs`: flat lays and the way back to 3D (desktop and phone).
+- `reset-check.mjs`: camera reset.
+- `sweat-sizes.mjs`, `live-denim.mjs`: trouser sizes and bodies.
+- `shoe-check.mjs`, `clip-check.mjs`, `outfit-check.mjs`, `product-switch.mjs`: hems and shoes, clipping between layers, outfits, product switching.
+- `verify-live.mjs`: older end-to-end check of the hoodie page.
+- `flats.py`, `thumbs.py`: how the flat-lay and card pictures were cut (their source pictures are kept outside this repository).
 
 ## Structure
 
-- `web/`: the page (Vite + three.js):
-  - `src/live/scene.js`: scene and adaptive quality;
-  - `src/live/cloth.js`: XPBD cloth proxy;
-  - `src/live/ik.js`: arm IK with anatomical limits;
-  - `src/live/size.js`: illustrative sizes;
-  - `src/live/textile.js`: tiled fabric detail.
-- `server/`: password gate and static server.
-- `source/character/`: editable source of the AGPL figure.
+- `web/`: the pages (Vite + three.js): `src/main.ts` page logic, `src/live/` the 3D scene, `src/products.json` products and size charts, `public/live/` 3D assets and solved fits, `public/page/` page pictures.
+- `server/`: password gate and static server for local use.
+- `source/character/`: editable source of the AGPL figure (required by its licence, see below).
+- Earlier versions behind debug switches (`?face=…`, `?garment=k2|old`, `?rev=r1`, `?jeans=r2`, `?trousers=fine`) are not in this repository; their files are kept locally.
+- `docs/`: notes on assets, sizing, collection and the hand-off log. Their screenshots and videos are kept locally, not in this repository.
 - `licenses/`, `ATTRIBUTION.md`: licences and credits. **Read before any public deployment.**
+
+**Keep this repository private.** It contains AML's artwork and product information, used without public permission. See ATTRIBUTION.md.
