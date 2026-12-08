@@ -11,7 +11,7 @@ host.className = "scene";
 stage.appendChild(host);
 
 type Print = { art: string; panel: string; cx: number; top: number; width: number; mirror?: boolean };
-type Product = { id: string; title: string; short: string; price: string; garment: string; part?: string; keys3d?: Record<string, string>; flatNote?: string; look: string; prints: Print[]; sizes: string[]; sizes3d: string[]; defaultSize: string; guideTitle: string; desc: string; guide: Record<string, string[]>; thumb: string; flats?: string[] };
+type Product = { id: string; title: string; short: string; price: string; garment: string; part?: string; keys3d?: Record<string, string>; flatNotes?: Record<string, string>; look: string; prints: Print[]; sizes: string[]; sizes3d: string[]; defaultSize: string; guideTitle: string; desc: string; guide: Record<string, string[]>; thumb: string; flats?: string[] };
 const products = catalog.products as unknown as Product[];
 // Every product has its own address: /black-hoodie, /grey-hoodie, /green-hoodie, /taupe-tshirt, /blue-tshirt, /white-longsleeve, /black-longsleeve,
 // /washed-black-denim, /black-sweatpants.
@@ -259,8 +259,8 @@ async function showView(v: ViewKind, instant = false) {
   live?.app?.input?.cancel?.();
   const src = flatSrc(product, v); if (!flatImg.src.endsWith(src)) { flatImg.src = src; await flatImg.decode().catch(() => {}); }
   if (id !== viewId) return;
-  const fn = $("flatNote"); fn.textContent = product.flatNote || ""; fn.hidden = !product.flatNote;   // pictures that are not AML photography say so
-  flatImg.alt = `${product.short}, ${v} view${product.flatNote ? ` (${product.flatNote})` : ""}`; flat.classList.remove("instant"); flat.classList.add("on"); stage.classList.add("flat-on");
+  const fnote = product.flatNotes?.[v] || "", fn = $("flatNote"); fn.textContent = fnote; fn.hidden = !fnote;   // a side that is not AML photography says so (trouser backs: generated mockups)
+  flatImg.alt = `${product.short}, ${v} view${fnote ? ` (${fnote})` : ""}`; flat.classList.remove("instant"); flat.classList.add("on"); stage.classList.add("flat-on");
   setTimeout(() => { if (id === viewId && live) live.paused = true; }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 100 : 300);
 }
 vbtn.forEach((b) => b.addEventListener("click", () => showView(b.dataset.view as ViewKind)));

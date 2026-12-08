@@ -29,13 +29,15 @@ for k, (f, fb, bb) in src.items():
     cut(f, fb, k, "front")
     if bb: cut(bb[0], bb[1], k, "back") if isinstance(bb[0], str) and not isinstance(bb[0], int) else cut(f, bb, k, "back")
 
-# ---- denim and sweatpants, front + back (8 Dec 2026): the supplied sheet already has a plain near-white background (252-255) and clean gaps
-# between the four garments. Nothing is redrawn, scaled or resampled: each garment is cut at its own outline box (ink = more than 12 levels
-# under white) and placed on one common canvas (the largest box + the same 6 % margin as above, filled with the sheet's own background
-# colour), centred across and at its own height in the sheet, so front and back of a garment, and the two garments, share scale and framing.
-def split4(f, names):
+# ---- denim and sweatpants (8 Dec 2026, revised): FRONT = AML's own product photo (the file the pages used before, kept unchanged in
+# source/collection/references/flat_previous_2026-12-08/: white, garment 41 px from every edge); BACK = the supplied four-up sheet
+# (trousers_flatlays_front_back_2026-12-08.png: jeans front, jeans back, sweatpants front, sweatpants back), a generated illustration, labelled
+# as a mockup on the page (products.json flatNotes.back). The sheet's fronts are not used: they differ from AML's photos (print places, cords).
+# Each back is cut at its outline box (ink = more than 12 levels under white), scaled DOWN (Lanczos) so the garment is exactly as tall as on
+# its front, and placed on a canvas the size of its front, white, at the front's top margin and centred across: front and back of one
+# garment share canvas, scale and framing. Lossless WebP (lossy smeared the print edges).
+def boxes4(f):
     im = Image.open(f).convert("RGB"); a = np.asarray(im).astype(int); ink = (255 - a.min(2)) > 12
-    bgc = tuple(int(v) for v in np.median(np.concatenate([a[:3].reshape(-1, 3), a[-3:].reshape(-1, 3), a[:, :3].reshape(-1, 3)]), 0))
     cols = ink.any(0); runs = []; i = 0
     while i < len(cols):
         if cols[i]:
@@ -44,11 +46,18 @@ def split4(f, names):
             if j - i > 50: runs.append((i, j))
             i = j
         else: i += 1
-    assert len(runs) == len(names), runs
-    boxes = []
-    for x0, x1 in runs: ys = np.where(ink[:, x0:x1].any(1))[0]; boxes.append((x0, int(ys.min()), x1, int(ys.max()) + 1))
-    W = max(b[2] - b[0] for b in boxes); Hh = max(b[3] for b in boxes) - min(b[1] for b in boxes); mg = round(0.06 * max(W, Hh)); ytop = min(b[1] for b in boxes)
-    for (x0, y0, x1, y1), (k, side) in zip(boxes, names):
-        out = Image.new("RGB", (W + 2 * mg, Hh + 2 * mg), bgc); out.paste(im.crop((x0, y0, x1, y1)), (mg + (W - (x1 - x0)) // 2, mg + y0 - ytop))
-        out.save(f"{O}{k}-{side}.webp", lossless=True, quality=100, method=6); print(k, side, out.size, "garment", (x1 - x0, y1 - y0), "background", bgc)   # lossless: lossy WebP halves the colour resolution and smeared the sweatpants' orange print edges
-split4(R + "trousers_flatlays_front_back_2026-12-08.png", [("washed-black-denim", "front"), ("washed-black-denim", "back"), ("black-sweatpants", "front"), ("black-sweatpants", "back")])
+    assert len(runs) == 4, runs
+    return im, [(x0, int(np.where(ink[:, x0:x1].any(1))[0].min()), x1, int(np.where(ink[:, x0:x1].any(1))[0].max()) + 1) for x0, x1 in runs]
+def inkbox(im):
+    a = np.asarray(im.convert("RGB")).astype(int); ys, xs = np.where((255 - a.min(2)) > 12); return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
+import shutil
+PREV = R + "flat_previous_2026-12-08/"
+sheet, bx = boxes4(R + "trousers_flatlays_front_back_2026-12-08.png")
+for k, back in (("washed-black-denim", bx[1]), ("black-sweatpants", bx[3])):
+    shutil.copyfile(PREV + f"{k}-front.webp", f"{O}{k}-front.webp")                      # AML's photo, byte for byte
+    fr = Image.open(PREV + f"{k}-front.webp"); fx0, fy0, fx1, fy1 = inkbox(fr)
+    g = sheet.crop(back); s_ = (fy1 - fy0) / g.size[1]; assert s_ <= 1, "would upscale"
+    g = g.resize((round(g.size[0] * s_), fy1 - fy0), Image.LANCZOS)
+    out = Image.new("RGB", fr.size, (255, 255, 255)); out.paste(g, ((fr.size[0] - g.size[0]) // 2, fy0))
+    out.save(f"{O}{k}-back.webp", lossless=True, quality=100, method=6)
+    print(k, "front", fr.size, "garment", (fx1 - fx0, fy1 - fy0), "| back", out.size, "garment", g.size, "scale %.3f" % s_)

@@ -8,6 +8,8 @@
 import fs from "node:fs"; import { chromium } from "playwright-core";
 const [out, base = `http://127.0.0.1:${process.env.PORT || 4175}`] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] });
+// front = AML's product photo, back = the generated sheet's back on the same canvas (8 Dec 2026, revised), labelled as a mockup
+const NAT = { "washed-black-denim": "508,763", "black-sweatpants": "506,764" }, MOCK = "Illustration (mockup), not an AML product photo";
 let fails = 0; const ok = (c, m, d = "") => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", m, d ? JSON.stringify(d) : ""); };
 for (const [vp, W, H, touch] of [["desktop", 1440, 900, false], ["phone", 390, 844, true]]) {
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: touch ? 3 : 1.5, hasTouch: touch, isMobile: touch }), p = await ctx.newPage(), errs = [];
@@ -23,14 +25,14 @@ for (const [vp, W, H, touch] of [["desktop", 1440, 900, false], ["phone", 390, 8
       return { btn: [...document.querySelectorAll(".view-btn")].filter((x) => !x.hidden).map((x) => x.dataset.view + (x.getAttribute("aria-pressed") === "true" ? "*" : "") + (x.querySelector("img")?.getAttribute("src") ? ":" + x.querySelector("img").getAttribute("src").split("/").pop() : "")).join(" "),
         flat: document.getElementById("stage").classList.contains("flat-on"), paused: !!window.live.paused, cover: !document.getElementById("noPreview").hidden, src: im.getAttribute("src"), nat: [im.naturalWidth, im.naturalHeight], fit: getComputedStyle(im).objectFit,
         drawn: [Math.round(dw), Math.round(dh)], inStage: r.left >= sr.left - 1 && r.right <= sr.right + 1 && r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1, aspect: +(dw / dh).toFixed(4), natAspect: +((im.naturalWidth || 1) / (im.naturalHeight || 1)).toFixed(4),
-        cam: [o.yaw, o.pitch, o.dist, ...o.target.toArray()].map((v) => +v.toFixed(4)).join(), size: document.getElementById("sizeLabel").textContent, fitState: JSON.stringify(it?.state), t: +window.app.character.action.time.toFixed(3) }; });
+        cam: [o.yaw, o.pitch, o.dist, ...o.target.toArray()].map((v) => +v.toFixed(4)).join(), size: document.getElementById("sizeLabel").textContent, fitState: JSON.stringify(it?.state), note: document.getElementById("flatNote").hidden ? "" : document.getElementById("flatNote").textContent, t: +window.app.character.action.time.toFixed(3) }; });
     const s0 = await st(); ok(s0.btn === `front:${id}-front.webp back:${id}-back.webp 3d*` && !s0.flat && !s0.cover, `${vp} ${id}: front, back and 3D offered, 3D active`, s0.btn);
     await p.locator("#stage").screenshot({ path: `${out}/${vp}_${id}_3d.png` });
     const drawn = {};
     for (const side of ["front", "back"]) {
       await p.click(`.view-btn[data-view="${side}"]`); await p.waitForTimeout(900); const s = await st(); drawn[side] = s.drawn;
-      ok(s.flat && s.paused && s.src === `/page/flat/${id}-${side}.webp` && s.nat[0] === 507 && s.nat[1] === 882 && s.fit === "contain" && Math.abs(s.aspect - s.natAspect) < 0.002 && s.inStage,
-        `${vp} ${id} ${side}: own file at full size (507x882), contained, proportions kept, inside the stage, model paused`, { drawn: s.drawn, aspect: [s.aspect, s.natAspect], flat: s.flat, paused: s.paused, src: s.src, nat: s.nat, fit: s.fit, inStage: s.inStage });
+      ok(s.flat && s.paused && s.src === `/page/flat/${id}-${side}.webp` && s.nat.join() === NAT[id] && s.fit === "contain" && Math.abs(s.aspect - s.natAspect) < 0.002 && s.inStage && s.note === (side === "back" ? MOCK : ""),
+        `${vp} ${id} ${side}: own file at full size (${NAT[id]}), contained, proportions kept, inside the stage, model paused, ${side === "back" ? "labelled as a mockup" : "AML photo, no label"}`, { drawn: s.drawn, aspect: [s.aspect, s.natAspect], flat: s.flat, paused: s.paused, src: s.src, nat: s.nat, fit: s.fit, inStage: s.inStage, note: s.note });
       await p.locator("#stage").screenshot({ path: `${out}/${vp}_${id}_${side}.png` });
     }
     ok(drawn.front.join() === drawn.back.join(), `${vp} ${id}: front and back drawn at the same size`, drawn);
