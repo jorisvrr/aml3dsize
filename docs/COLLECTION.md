@@ -11,8 +11,8 @@ Status 4 Dec 2026. Not merged, not deployed.
 | Nolita Tiger ‘Green’ Hoodie `/green-hoodie` | not supplied (none shown) | XS–XXL | same as the black hoodie (assumed: no own chart supplied) | chest + back, tiger in golden orange |
 | Nolita Tiger ‘Washed Frost’ Oversized T-Shirt `/blue-tshirt` | $90 | XS–XXL (3D S–XXL) | Oversized T-Shirt | chest + back (original artwork) |
 | Château Levée ‘Washed Portabella’ Boxy T-Shirt `/taupe-tshirt` | $90 | XS–XXL (3D S–XXL) | none supplied, uses the Oversized T-Shirt | front: Château À Main Levée lettering lifted from the sharpest product photo (no original file; `web/scripts/print_art.py`) |
-| Nolita Tiger Skeleton ‘Optic White’ Long Sleeve `/white-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | **none (unresolved): skeleton-tiger artwork missing; the product photos are too small to extract it (chest print ~55 × 35 px, lettering ~3 px high). An outline of the regular tiger was tried and withdrawn (7 Dec): it is not the skeleton print** |
-| Nolita Tiger Skeleton ‘Jet Black’ Long Sleeve `/black-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | **none (unresolved): skeleton-tiger artwork missing; the product photos are too small to extract it (chest print ~55 × 35 px, lettering ~3 px high). An outline of the regular tiger was tried and withdrawn (7 Dec): it is not the skeleton print** |
+| Nolita Tiger Skeleton ‘Optic White’ Long Sleeve `/white-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | chest + both sleeves, from the skeleton-tiger artwork the user supplied on 8 Dec (`web/scripts/print_skel_art.py`; see "Skeleton long-sleeve prints" below). The outline of the regular tiger (7 Dec) stays withdrawn |
+| Nolita Tiger Skeleton ‘Jet Black’ Long Sleeve `/black-longsleeve` | $110 | XS–XXL | Oversized Cropped Long Sleeve | chest + both sleeves, from the skeleton-tiger artwork the user supplied on 8 Dec (`web/scripts/print_skel_art.py`; see "Skeleton long-sleeve prints" below). The outline of the regular tiger (7 Dec) stays withdrawn |
 
 - **Names and prices.** Names and prices of the T-shirts and long sleeves come from the original AML product pages (supplied 4 Dec 2026, kept in the git-ignored `source/collection/references/`); these override the earlier working names. Hoodie prices from the client brief.
 - **Data.** Everything is in `web/src/products.json`.
@@ -243,3 +243,21 @@ Both: knit gives way when pushed together (`comp=100`), self-contact 8 mm. Long-
 3. **Original hoodie flat-lays.**
 4. Long sleeve: the 4 unreliable size/body combinations.
 5. ~~Sneakers “37 Shoe model”: author and licence.~~ Done 7 Dec: Taohid Animation, CC BY 4.0 (see the sneaker section).
+
+## Skeleton long-sleeve prints (8 Dec 2026)
+
+Artwork supplied by the user on 8 Dec (five PNGs, kept unchanged in the git-ignored `source/collection/references/skeleton_supplied_2026-12-08/`). Chosen by comparing them with the AML product picture (`skeleton_ls_optic_white.png`):
+
+| Use | File | Why |
+|---|---|---|
+| Chest | Leaping tiger black ink chest print-2.png | "À MAIN LEVÉE" arched over the tiger, tail curled up left, "NOLITA' NEW YORK" below: the layout in the picture |
+| Sleeves | À main levée leaping tiger stencil-4.png | tiger down the sleeve (tail up, head to the cuff) with the lettering turned along it, as in the picture |
+| not used | #1 (same shapes with a glow), #3 (upright stacked letters), #5 (straight lettering) | do not match the picture |
+
+`web/scripts/print_skel_art.py` takes only the alpha channel (white on black, cropped; nothing redrawn, turned or retyped) → `print_skel_chest.webp` (1495 × 885), `print_skel_sleeve.webp` (670 × 2086).
+
+Placement (products.json, size-M pattern metres; it grades with the size):
+- Chest: panel F, wearer's left, 15 cm wide, centre 12.5 cm from the centre front, top 20 cm under the panel top. Same size as the user's own correction for the Washed Frost chest print (the picture alone would give ~20 cm, the same over-estimate as for the Frost print).
+- Sleeves: 7.2 cm × 22.4 cm, top 13 cm under the sleeve top; the gap between tiger and lettering on the top line of the sleeve, so the tiger is seen from the front and the lettering from the back, as in the picture. Both sleeves `mirror: true`: the wearer's left sleeve then reads "À MAIN LEVÉE" normally and the right sleeve shows the mirror image — as the AML picture shows it (its right sleeve is mirrored). If AML prints the right sleeve unmirrored, only `mirror` on SR changes (the tiger would then face the back).
+- Ink colours unchanged (opticWhite grey ink, jetBlack light-grey ink, as in the pictures).
+- Browser check: `web/scripts/ls-print-shots.mjs` (front, back, sides, chest, both sleeves front and back; `SIZES=XS,XXL` clicks the sizes as a visitor).

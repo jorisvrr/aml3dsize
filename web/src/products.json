@@ -336,7 +336,11 @@
         ]
       },
       "thumb": "/page/thumbs/white-longsleeve.webp",
-      "prints": []
+      "prints": [
+        { "art": "print_skel_chest", "panel": "F", "cx": 0.125, "top": -0.2, "width": 0.15, "aspect": 0.592 },
+        { "art": "print_skel_sleeve", "panel": "SL", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true },
+        { "art": "print_skel_sleeve", "panel": "SR", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true }
+      ]
     },
     {
       "id": "black-longsleeve", "flats": ["front", "back"],
@@ -391,7 +395,11 @@
         ]
       },
       "thumb": "/page/thumbs/black-longsleeve.webp",
-      "prints": []
+      "prints": [
+        { "art": "print_skel_chest", "panel": "F", "cx": 0.125, "top": -0.2, "width": 0.15, "aspect": 0.592 },
+        { "art": "print_skel_sleeve", "panel": "SL", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true },
+        { "art": "print_skel_sleeve", "panel": "SR", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true }
+      ]
     },
     {
       "id": "washed-black-denim", "flats": ["front"],
