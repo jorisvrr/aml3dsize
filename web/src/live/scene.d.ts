@@ -24,4 +24,5 @@ export declare class LiveScene {
   setBottom(kind: string | null, fit: { h: number | null; build: string; size: string }): Promise<boolean>;
   bottomNote(kind: string, fit: { h: number | null; build: string; size: string }): string;
   bottomWorn(kind: string): { h: number | null; build: string | null; size: string } | null;
+  bottomHas(kind: string, fit: { h: number | null; build: string; size: string }): boolean;
 }

@@ -40,7 +40,7 @@
         <!-- image views: the product's own flat lays (only verified pictures; a side without one is not offered), and back to the 3D model -->
         <!-- the chosen size / body has no 3D fit: the model is covered, never shown in the previous fit under the new labels -->
         <div class="nopreview" id="noPreview" role="status" hidden><p id="noPreviewText"></p></div>
-        <div class="flat" id="flat" aria-hidden="true"><img id="flatImg" alt="" draggable="false"></div>
+        <div class="flat" id="flat" aria-hidden="true"><img id="flatImg" alt="" draggable="false"><p class="flat-note" id="flatNote" hidden></p></div>
         <div class="views" id="views" role="group" aria-label="Product views" hidden>
           <button type="button" class="view-btn" data-view="front" aria-label="Front view" aria-pressed="false"><img alt="" width="44" height="44" draggable="false"></button>
           <button type="button" class="view-btn" data-view="back" aria-label="Back view" aria-pressed="false"><img alt="" width="44" height="44" draggable="false"></button>
@@ -75,7 +75,6 @@
     </section>
 
     <section class="rows" aria-label="Product information">
-      <div class="row"><span>Product Details</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></div>
       <div class="row-open">
         <button type="button" class="row" id="sizingBtn" aria-expanded="false" aria-controls="sizing"><span>Sizing</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></button>
         <div class="sizing" id="sizing" role="region" aria-labelledby="sizingBtn" hidden>
@@ -88,7 +87,6 @@
           <p class="gesture">In 3D, every size has the chest width and length of the chart. Sleeves, shoulders, armholes and ribs are our estimates, not AML measurements.</p>
         </div>
       </div>
-      <div class="row"><span>Delivery and Returns</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 14 9"><path d="m1.2 1.4 5.8 5.8 5.8-5.8"/></svg></span></div>
     </section>
   </main>
 

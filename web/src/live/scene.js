@@ -204,6 +204,7 @@ export class LiveScene {
   async setBottom(kind, fit) { const ok = await this.bottoms.set(kind, fit); if (ok) layerTop(this.app, this.bottoms); return ok; }
   bottomNote(kind, fit) { return this.bottoms.note(kind, fit); }
   bottomWorn(kind) { return this.bottoms.worn(kind); }
+  bottomHas(kind, fit) { return this.bottoms.has(kind, fit.h, fit.build, fit.size); }   // a solved, checked fit exists for this body x size
   fitNote() { return this.app.fit?.note?.() || ""; }
 
   render() {

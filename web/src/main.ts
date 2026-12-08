@@ -11,7 +11,7 @@ host.className = "scene";
 stage.appendChild(host);
 
 type Print = { art: string; panel: string; cx: number; top: number; width: number; mirror?: boolean };
-type Product = { id: string; title: string; short: string; price: string; garment: string; part?: string; keys3d?: Record<string, string>; look: string; prints: Print[]; sizes: string[]; sizes3d: string[]; defaultSize: string; guideTitle: string; desc: string; guide: Record<string, string[]>; thumb: string; flats?: string[] };
+type Product = { id: string; title: string; short: string; price: string; garment: string; part?: string; keys3d?: Record<string, string>; flatNote?: string; look: string; prints: Print[]; sizes: string[]; sizes3d: string[]; defaultSize: string; guideTitle: string; desc: string; guide: Record<string, string[]>; thumb: string; flats?: string[] };
 const products = catalog.products as unknown as Product[];
 // Every product has its own address: /black-hoodie, /grey-hoodie, /green-hoodie, /taupe-tshirt, /blue-tshirt, /white-longsleeve, /black-longsleeve,
 // /washed-black-denim, /black-sweatpants.
@@ -132,6 +132,10 @@ const say = (t = "") => { if (DEV1 && !t && product.garment !== "hoodie") { fitS
   if (w) { const lab = Object.entries(botP!.keys3d || {}).find(([, k]) => k === w.size)?.[0] ?? w.size;
     void lab; warn.textContent = `No 3D preview for size ${botSize}${body.h === null ? " on the demo model" : ` at ${body.h} cm, ${body.build} build`} yet.`; }
   warn.hidden = !w;
+  // trousers: sizes without a checked 3D fit for the model as now set are marked in the size list before they are picked (still selectable:
+  // the size chart and the warning above apply); tops have a fit for every body, their sizes outside sizes3d are disabled in paintSizes
+  if (isBottom(product) && botP && live) opts.forEach((o) => { const s = o.dataset.size!, no = o.getAttribute("aria-disabled") !== "true" && !live!.bottomHas(botP!.garment, { h: body.h, build: body.build, size: botP!.keys3d?.[s] ?? s });
+    let t = o.querySelector<HTMLElement>("small.no3d"); if (no && !t) { t = document.createElement("small"); t.className = "no3d"; o.append(t); } if (t) { t.hidden = !no; t.textContent = no ? "No 3D for this model" : ""; } });
   // and the model is covered: the fit on show belongs to another size or body (it is never shown under these labels)
   $("noPreview").hidden = !w; $("noPreviewText").textContent = w ? warn.textContent : ""; $("stage").classList.toggle("nopreview-on", !!w); if (live) live.paused = !!w || flatShown(); };
 // "Model settings" under the size: collapsed it says what the model is now; the height also shows at the bottom left of the viewer
@@ -255,7 +259,8 @@ async function showView(v: ViewKind, instant = false) {
   live?.app?.input?.cancel?.();
   const src = flatSrc(product, v); if (!flatImg.src.endsWith(src)) { flatImg.src = src; await flatImg.decode().catch(() => {}); }
   if (id !== viewId) return;
-  flatImg.alt = `${product.short}, ${v} view`; flat.classList.remove("instant"); flat.classList.add("on"); stage.classList.add("flat-on");
+  const fn = $("flatNote"); fn.textContent = product.flatNote || ""; fn.hidden = !product.flatNote;   // pictures that are not AML photography say so
+  flatImg.alt = `${product.short}, ${v} view${product.flatNote ? ` (${product.flatNote})` : ""}`; flat.classList.remove("instant"); flat.classList.add("on"); stage.classList.add("flat-on");
   setTimeout(() => { if (id === viewId && live) live.paused = true; }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 100 : 300);
 }
 vbtn.forEach((b) => b.addEventListener("click", () => showView(b.dataset.view as ViewKind)));

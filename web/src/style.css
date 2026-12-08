@@ -56,6 +56,7 @@ svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColo
 .nopreview p { margin: 0; max-width: 320px; font-size: 13px; line-height: 1.5; color: #333; }
 .stage.nopreview-on .model-h, .stage.nopreview-on .hint3d { display: none; }
 .flat.on { opacity: 1; visibility: visible; transition: opacity .28s ease, visibility 0s; }
+.flat-note { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; text-align: center; font-size: 11px; line-height: 16px; color: var(--mute); pointer-events: none; }
 .flat img { display: block; width: calc(100% - 128px); height: calc(100% - 64px); object-fit: contain; user-select: none; -webkit-user-select: none; }
 .stage.flat-on .model-h, .stage.flat-on .hint3d { display: none; }
 .model-h { position: absolute; left: 6px; bottom: 6px; z-index: 1; margin: 0; padding: 4px 6px; background: rgba(245,245,245,.78); font-size: 11px; line-height: 1; letter-spacing: .06em; color: #6a6a6a; pointer-events: none; user-select: none; -webkit-user-select: none; }
@@ -91,6 +92,7 @@ svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColo
 .select-list li[aria-selected="true"] { font-weight: 600; }
 .select-list li[aria-disabled="true"] { color: #8b8b8b; cursor: default; }
 .select-list small { font-size: 11px; }
+.select-list small.no3d { color: #7a3d00; }
 .bag { display: grid; place-items: center; height: 56px; background: #171717; color: #fff; text-transform: uppercase; font-size: 12px; letter-spacing: .12em; user-select: none; -webkit-user-select: none; cursor: default; }
 
 .rows { padding-top: 4px; min-width: 0; }
