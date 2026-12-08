@@ -6,6 +6,7 @@
 //   tile_*    R,G slope of the yarns, B yarn tone (twill: pale weft; its tone is a separate map)
 // Print = separate layer on its own UV set. Vertex data: color = rib (jeans: button), -, ambient occlusion, inside (jeans: 0 = patch).
 import * as THREE from "three";
+import { v } from "./asset.js";
 import { OU, OCC_PARS, on as liveShadow } from "./contact.js";
 
 // every picture this material uses has arrived. One that failed is asked for again (a fresh request in its place), and this attempt
@@ -14,6 +15,21 @@ let retries = 0;
 export function texturesReady(m) {
   const slots = [[m, "map"], ...Object.values(m.userData?.u || {}).map((x) => [x, "value"])].filter(([o, k]) => o?.[k]?.isTexture && o[k].userData?.ready);
   return Promise.all(slots.map(([o, k]) => o[k].userData.ready.catch((e) => { const t = o[k], u0 = t.userData.url.split("?")[0], n = t.userData.rebuild ? t.userData.rebuild() : loadTex(`${u0}?retry=${++retries}`, t.userData.opts, t.userData.renderer); /* a new address: the browser keeps a failed picture for its old one */ for (const [o2, k2] of slots) if (o2[k2] === t) o2[k2] = n; if (m.map === n) m.needsUpdate = true; throw e; })));
+}
+
+// Every picture the materials under `root` use, sent to the GPU one at a time (performance phase 2.5, 8 Dec 2026): the same upload
+// three.js otherwise does inside the first frame that draws them (renderer.initTexture is that code), but each in its own task, so the
+// page keeps answering between them instead of stopping for all of them at once. Pictures not loaded yet, and render targets, are left
+// to three.js as before.
+const nextTask = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); }));
+// visibleOnly: only what is shown (the scene at start: not the hidden parts of the character); a garment being prepared out of sight: all of it
+export async function uploadTextures(renderer, root, visibleOnly = false) {
+  const set = new Set(), add = (m) => { for (const k in m) if (m[k]?.isTexture) set.add(m[k]); for (const u of Object.values(m.userData?.u || {})) if (u?.value?.isTexture) set.add(u.value); };
+  root[visibleOnly ? "traverseVisible" : "traverse"]((o) => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) add(m); if (o.customDepthMaterial) add(o.customDepthMaterial); });
+  for (const t of set) {
+    if (t.isRenderTargetTexture || !(t.version > 0) || renderer.properties.get(t).__version === t.version) continue;
+    renderer.initTexture(t); await nextTask();
+  }
 }
 
 export function addPatch(material, key, fn) {
@@ -38,12 +54,15 @@ function tileArray(base, names, size, renderer, attempt = 0) {
     const im = new Image(); im.crossOrigin = "anonymous"; im.onerror = () => bad(new Error(`${base}/tex/${n}.webp did not load`));
     im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high";
       g.translate(0, size); g.scale(1, -1); g.drawImage(im, 0, 0, size, size); t.image.data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); ok(); };
-    im.src = `${base}/tex/${n}.webp${attempt ? `?retry=${attempt}` : ""}`;
+    const u = v(`${base}/tex/${n}.webp`); im.src = attempt ? `${u}${u.includes("?") ? "&" : "?"}retry=${attempt}` : u;
   });
   const ready = Promise.all(names.map(layer)).then(() => { t.needsUpdate = true; }); ready.catch(() => {});
   t.userData.ready = ready; t.userData.url = key; t.userData.rebuild = () => { const n = tileArray(base, names, size, renderer, ++retries); arrays.set(key, n); return n; };
   arrays.set(key, t); return t;
 }
+
+// every texture made through this module (for the GPU trim: trim.js releases the ones no shown product uses)
+export const knownTextures = () => [...cache.values(), ...arrays.values()];
 
 export function loadTex(url, { srgb = false, repeat = true, flipY = true } = {}, renderer) {
   if (cache.has(url)) return cache.get(url);

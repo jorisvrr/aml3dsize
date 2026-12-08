@@ -1,5 +1,6 @@
 // The animated person: skinned MB-Lab body on AML_Rig, playing the retargeted 'catwalk_idle' clip forever.
 import * as THREE from "three";
+import { vfetch } from "./asset.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FACE, on as faceOn, mannequinShader } from "./face.js";
 import { on as liveShadow } from "./contact.js";
@@ -75,7 +76,7 @@ export async function loadCharacter(url, scene) {
   action.play();
   const c = { root, body, bones, mixer, clip, action, skeleton: body?.skeleton, idle: "catwalk", clips: { catwalk: clip } };
   // second idle ("Standing Idle", same skeleton, retargeted in work/garment/idle). ?idle=standing starts with it; ?idle=catwalk is the one before.
-  const j = await fetch(url.replace(/[^/]*$/, "idle_standing.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const j = await vfetch(url.replace(/[^/]*$/, "idle_standing.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (j) {
     const t = Float32Array.from({ length: j.n }, (_, i) => (j.dur * i) / (j.n - 1));
     c.clips.standing = new THREE.AnimationClip("standing_idle", j.dur, [new THREE.VectorKeyframeTrack("Hips.position", t, j.hips), ...Object.entries(j.q).filter(([n]) => bones[n]).map(([n, q]) => new THREE.QuaternionKeyframeTrack(`${n}.quaternion`, t, q))]);

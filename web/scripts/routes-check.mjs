@@ -32,7 +32,8 @@ ok("protected link -> after login back on that product (query kept)", new URL(p.
 await ready(p);
 // 3. every product page directly, and refreshed
 for (const pr of P) {
-  await p.goto(`${base}/${pr.id}?debug&noadapt`); await ready(p); const s = await state(p);
+  // the veil fades out over 0.32 s after "ready" (before performance phase 2.5 a long first frame hid that fade from this check)
+  await p.goto(`${base}/${pr.id}?debug&noadapt`); await ready(p); await p.waitForFunction(() => getComputedStyle(document.getElementById("veil")).opacity === "0", null, { timeout: 2000 }).catch(() => {}); const s = await state(p);
   const others = P.filter((x) => x.id !== pr.id).map((x) => `/${x.id}`);
   ok(`/${pr.id}: garment, name, price, sizes, cards`, (pr.part === "bottom" ? s.bkind === pr.garment && s.product === "black-hoodie" : s.kind === pr.garment && s.product === pr.id) && s.title === pr.title && s.price === pr.price && JSON.stringify(s.chart) === JSON.stringify(pr.sizes) && JSON.stringify(s.cards) === JSON.stringify(others) && s.veil === "0", (pr.part === "bottom" ? s.bkind : s.kind) + " " + s.title);
   await p.screenshot({ path: `${out}/page_${pr.id}.jpg`, quality: 80 });
@@ -66,11 +67,11 @@ ok("drag let go on product change", await p.evaluate(() => !window.app.input.gra
 // 7. new tab with the usual keys: a real link
 const [tab] = await Promise.all([c.waitForEvent("page"), p.click('#cards a[data-id="grey-hoodie"]', { modifiers: ["Meta"] })]); await tab.waitForLoadState(); ok("cmd-click opens the product in a new tab", new URL(tab.url()).pathname === "/grey-hoodie", tab.url()); ok("…and this tab stays", (await state(p)).path === "/black-longsleeve"); await tab.close();
 // 8. failed load -> "Try again", then it loads
-await p.route("**/live/tex/hoodie_r1_base.webp", (r) => r.abort());
+await p.route("**/live/tex/hoodie_r1_base.webp*", (r) => r.abort());   // * : the ?v=<hash> since performance phase 1
 await p.goto(`${base}/white-longsleeve?debug&noadapt`); await ready(p); await p.evaluate(() => document.querySelector('#cards a[data-id="black-hoodie"]').click());
 await p.waitForSelector("#veilFail:not([hidden])", { timeout: 30000 }).catch(() => {}); const failVisible = await p.isVisible("#retry"); ok("failed load shows 'Try again' (no endless animation)", failVisible && await p.evaluate(() => getComputedStyle(document.querySelector(".veil-tiger")).animationName === "none"));
 await p.screenshot({ path: `${out}/load_failed.jpg`, quality: 80 });
-await p.unroute("**/live/tex/hoodie_r1_base.webp"); await p.click("#retry"); await p.waitForFunction(() => window.app.product === "black-hoodie" && getComputedStyle(document.getElementById("veil")).opacity === "0", null, { timeout: 60000 }).catch(() => {});
+await p.unroute("**/live/tex/hoodie_r1_base.webp*"); await p.click("#retry"); await p.waitForFunction(() => window.app.product === "black-hoodie" && getComputedStyle(document.getElementById("veil")).opacity === "0", null, { timeout: 60000 }).catch(() => {});
 ok("retry loads the product", (await state(p)).product === "black-hoodie");
 await c.close();
 // 9. reduced motion: tiger still

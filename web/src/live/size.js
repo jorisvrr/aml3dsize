@@ -7,6 +7,7 @@
 // The values are ILLUSTRATIVE ONLY (not AML's size chart): M is the fitted garment, S slightly closer and shorter,
 // L and XL progressively roomier and longer.
 import * as THREE from "three";
+import { vfetch } from "./asset.js";
 import { addPatch } from "./textile.js";
 
 export const SIZES = {
@@ -16,7 +17,7 @@ export const SIZES = {
   XL: { inflate: 0.024, drop: 0.04, sleeve: 0.03 },
 };
 
-export async function loadRoom(mesh, base) { const n = mesh.geometry.attributes.position.count, d = new Uint8Array(await fetch(`${base}/room.bin`, { cache: "no-store" }).then((r) => r.arrayBuffer())); mesh.geometry.setAttribute("aRoom", new THREE.BufferAttribute(d.length === n ? d : new Uint8Array(n).fill(255), 1, true)); }
+export async function loadRoom(mesh, base) { const n = mesh.geometry.attributes.position.count, d = new Uint8Array(await vfetch(`${base}/room.bin`).then((r) => r.arrayBuffer())); mesh.geometry.setAttribute("aRoom", new THREE.BufferAttribute(d.length === n ? d : new Uint8Array(n).fill(255), 1, true)); }
 
 export class GarmentSize {
   constructor(mesh) {

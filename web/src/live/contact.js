@@ -3,6 +3,7 @@
 //   2 room light (fill + soft boxes): blocked in narrow gaps, measured from a depth picture of the moving cloth
 // ?shadow=before: the shadows up to 3 Dec 2026.   ?soft=size,search,max,bias  ?occ=radius,strength,up,power,direct  (tests only)
 import * as THREE from "three";
+import { PROXY_LAYER } from "./shadowproxy.js";
 
 const Q = new URLSearchParams(location.search);
 export const on = () => Q.get("shadow") !== "before" && Q.get("light") !== "before" && Q.get("light") !== "face";
@@ -11,6 +12,7 @@ export const SOFT = num("soft", [0.35, 0.050, 0.070, 0.0016]);   // light size (
 export const OCC = num("occ", [0.12, 1.9, 0.8, 1.2, 0.15]);   // radius m, strength, share of light from above, contrast, part that also dims direct light
 
 // --- 1. key light -------------------------------------------------------------------------------------------------------------------
+const PCF = Q.get("pcf");   // tests: step = the hardware comparison's result, emulated; cost = one fetch per tap (the cost of hardware PCF, wrong image)
 export function installSoftShadow(quality, span, depth) {
   const [NN, BB] = num("taps", quality.name === "mobile" ? [12, 9] : [24, 16]), N = NN, B = BB, f = (x) => x.toFixed(6);
   const src = THREE.ShaderChunk.shadowmap_pars_fragment, a = src.lastIndexOf("float getShadow("), end = src.indexOf("#endif\n", src.indexOf("return mix( 1.0, shadow, shadowIntensity );", a)), tail = src.lastIndexOf("}", end) + 1;
@@ -18,9 +20,10 @@ export function installSoftShadow(quality, span, depth) {
   if (a < 0 || end < 0) return console.warn("soft key shadow: three.js shader text changed, plain shadow kept");
   const fn = `
   vec2 softDisc( int i, int n, float phi ) { float r = sqrt( ( float( i ) + 0.5 ) / float( n ) ), t = float( i ) * 2.399963229728653 + phi; return vec2( cos( t ), sin( t ) ) * r; }
-  float softTap( sampler2D m, vec2 size, vec2 uv, float z ) { vec2 p = uv * size - 0.5, i = floor( p ), w = p - i; i = ( i + 0.5 ) / size; vec2 e = 1.0 / size;
+  ${PCF === "cost" ? `float softTap( sampler2D m, vec2 size, vec2 uv, float z ) { return smoothstep( z - ${f(0.0007 / depth)}, z, texture2D( m, uv ).r ); }` : ""}
+  ${PCF === "cost" ? "float softTap0" : "float softTap"}( sampler2D m, vec2 size, vec2 uv, float z ) { vec2 p = uv * size - 0.5, i = floor( p ), w = p - i; i = ( i + 0.5 ) / size; vec2 e = 1.0 / size;
     vec4 d = vec4( texture2D( m, i ).r, texture2D( m, i + vec2( e.x, 0.0 ) ).r, texture2D( m, i + vec2( 0.0, e.y ) ).r, texture2D( m, i + e ).r );
-    d = smoothstep( vec4( z - ${f(0.0007 / depth)} ), vec4( z ), d ); return mix( mix( d.x, d.y, w.x ), mix( d.z, d.w, w.x ), w.y ); }
+    d = ${PCF === "step" ? `step( vec4( z - ${f(0.00035 / depth)} ), d )` : `smoothstep( vec4( z - ${f(0.0007 / depth)} ), vec4( z ), d )`}; return mix( mix( d.x, d.y, w.x ), mix( d.z, d.w, w.x ), w.y ); }
   float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
     shadowCoord.xyz /= shadowCoord.w;
     if ( any( lessThan( shadowCoord.xy, vec2( 0.0 ) ) ) || any( greaterThan( shadowCoord.xyz, vec3( 1.0 ) ) ) ) return 1.0;
@@ -89,7 +92,9 @@ void main() { float raw = texture2D( tZ, vUv ).r; if ( raw >= 0.99999 ) { gl_Fra
   }
 
   // the parts that stand in each other's light: hoodie, jeans, body, eyes, sneakers (drawn with the very same moving-cloth code)
-  collect() { const a = [], st = this.app.studio; this.app.scene.traverse((o) => { if (o.isMesh && o !== st.floor && o !== st.ao) a.push(o); }); return a; }
+  // (filled into one array that is kept: no new arrays, colours or closures per frame)
+  // the meshes drawn into the depth picture; a garment with a lighter depth copy (shadowproxy.js) is replaced by it (this.swapped)
+  collect() { const a = (this._list ||= []), h = (this.swapped ||= []), st = this.app.studio; a.length = 0; h.length = 0; this.app.scene.traverse(this._visit ||= (o) => { if (!o.isMesh || o === st.floor || o === st.ao) return; if (o.userData.depthProxy?.parent === o) h.push(o); else a.push(o); }); return a; }
 
   update(r, cam) {
     OU.uOccOn.value = this.enabled ? 1 : 0; if (!this.enabled) return; this.busy = true;
@@ -98,12 +103,14 @@ void main() { float raw = texture2D( tZ, vUv ).r; if ( raw >= 0.99999 ) { gl_Fra
     const p = cam.projectionMatrix.elements; this.u.uS.value.set(W, H); this.u.uP.value.set(p[0], p[5], -p[10], -p[14]); this.u.uUp.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
     // distance from a depth value: z = -p14 / (ndc + p10) ... with p10 and p14 of the projection
     this.u.uP.value.z = p[10]; this.u.uP.value.w = p[14]; OU.uOccP.value.set(p[10], p[14]); OU.uOccR.value.set(1 / W, 1 / H, W / s.x, H / s.y);
-    const auto = r.shadowMap.autoUpdate, tm = r.toneMapping, ca = new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(ca); r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping;
-    const list = this.collect(), keep = list.map((m) => m.material), st = this.app.studio, fl = [st.floor.visible, st.ao.visible]; st.floor.visible = st.ao.visible = false;
+    const auto = r.shadowMap.autoUpdate, tm = r.toneMapping, ca = (this._ca ||= new THREE.Color()), al = r.getClearAlpha(); r.getClearColor(ca); r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping;
+    const list = this.collect(), keep = (this._keep ||= []), st = this.app.studio, fl0 = st.floor.visible, fl1 = st.ao.visible; keep.length = 0; for (const m of list) keep.push(m.material); st.floor.visible = st.ao.visible = false;
     for (const m of list) { const d = m.customDepthMaterial || (m.userData.preDepth ||= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })); m.userData.preSide = d.side; d.side = Array.isArray(m.material) ? THREE.DoubleSide : m.material.side; m.material = d; }
     const ov = this.app.scene.environment; this.app.scene.environment = null;
+    const h = this.swapped, cl = cam.layers.mask, hm = (this._hm ||= []); hm.length = 0; for (const m of h) { hm.push(m.layers.mask); m.layers.mask = 0; } if (h.length) cam.layers.enable(PROXY_LAYER);
     r.setRenderTarget(this.pre); r.setClearColor(0xffffff, 1); r.clear(); r.render(this.app.scene, cam);
-    list.forEach((m, i) => { m.material.side = m.userData.preSide; m.material = keep[i]; }); this.app.scene.environment = ov; st.floor.visible = fl[0]; st.ao.visible = fl[1];
+    cam.layers.mask = cl; for (let i = 0; i < h.length; i++) h[i].layers.mask = hm[i];
+    for (let i = 0; i < list.length; i++) { const m = list[i]; m.material.side = m.userData.preSide; m.material = keep[i]; } this.app.scene.environment = ov; st.floor.visible = fl0; st.ao.visible = fl1;
     this.quad.material = this.mA; r.setRenderTarget(this.a); r.render(this.fs, this.fc); this.quad.material = this.mB; r.setRenderTarget(this.b); r.render(this.fs, this.fc);
     r.setRenderTarget(null); r.setClearColor(ca, al); r.shadowMap.autoUpdate = auto; r.toneMapping = tm; this.busy = false;
   }

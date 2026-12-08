@@ -6,6 +6,7 @@
 // face_r2 (4 Dec: shallower nostrils, smoother cheeks, even lid rims,
 // eyeball 0.25 mm forward) is the default; ?face=r1 shows the approved previous version, ?face=before the first one.
 import * as THREE from "three";
+import { vfetch } from "./asset.js";
 import { OU, OCC_PARS, on as liveShadow } from "./contact.js";
 
 export const FACE = {
@@ -51,7 +52,7 @@ const blank = (g) => { if (!g.attributes.aFace) g.setAttribute("aFace", new THRE
 
 export async function shapeFace(character, base) {
   const { body, root } = character, meshes = []; root.traverse((o) => { if (o.isMesh && o.material.name === "Mannequin") { meshes.push(o); } }); meshes.forEach((m) => blank(m.geometry));
-  const buf = await fetch(`${base}/${({ before: "face", r1: "face_r1", r2: "face_r2", r3: "face_r3", r4a: "face_r4a" })[new URLSearchParams(location.search).get("face")] || "face_r4"}.bin`, { cache: "no-store" }).then((r) => r.arrayBuffer()), hl = new Uint32Array(buf, 0, 1)[0], man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), get = (k, T) => new T(buf.slice(4 + hl + man[k][0], 4 + hl + man[k][0] + man[k][1] * T.BYTES_PER_ELEMENT));
+  const buf = await vfetch(`${base}/${({ before: "face", r1: "face_r1", r2: "face_r2", r3: "face_r3", r4a: "face_r4a" })[new URLSearchParams(location.search).get("face")] || "face_r4"}.bin`).then((r) => r.arrayBuffer()), hl = new Uint32Array(buf, 0, 1)[0], man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), get = (k, T) => new T(buf.slice(4 + hl + man[k][0], 4 + hl + man[k][0] + man[k][1] * T.BYTES_PER_ELEMENT));
   const g = body.geometry, n0 = g.attributes.position.count; if (n0 !== man.n0) throw new Error("face.bin does not belong to this body");
   const pos = get("pos", Float32Array), nor = get("nor", Float32Array), ao = get("ao", Float32Array), n = pos.length / 3, nn = n - n0, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), f = new Float32Array(n * 2), os = g.attributes.skinIndex, ow = g.attributes.skinWeight;
   for (let i = 0; i < n0; i++) for (let k = 0; k < 4; k++) { si[i * 4 + k] = os.getComponent(i, k); sw[i * 4 + k] = ow.getComponent(i, k); }

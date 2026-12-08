@@ -11,15 +11,19 @@ import { loadCharacter } from "./character.js";
 import { Input } from "./input.js";
 import { loadGarment, HOODIE, KIND, fitDir } from "./garment.js";
 import { Bottoms } from "./bottoms.js";
-import { setLook, setPrints, texturesReady } from "./textile.js";
+import { setLook, setPrints, texturesReady, uploadTextures } from "./textile.js";
+const Q0 = new URLSearchParams(location.search);   // ?texonce: pictures uploaded inside the first frame, as before phase 2.5 (comparison)
 import { ArmIK } from "./ik.js";
 import { HandPose, POSE, shapeHands, loadCuffs, bakeCuffs } from "./hands.js";
+import { GpuTrim } from "./trim.js";
 import { shapeFace, on as faceOn } from "./face.js";
 import { loadRoom } from "./size.js";
 import { Contact } from "./contact.js";
 import { Picker } from "./picker.js";
 import { Fit } from "./fit.js";
 import { Perf, perfOn } from "./perf.js";
+
+const UP = new THREE.Vector3(0, 1, 0);   // (read only)
 
 export function detectQuality() {
   const params = new URLSearchParams(location.search);
@@ -58,6 +62,16 @@ export class LiveScene {
     this.io.observe(host);
     this.resize();
     this.loop = this.loop.bind(this);
+    // WebGL context lost (GPU memory pressure, driver reset, a phone that put the tab aside): three.js keeps every geometry and
+    // picture and uploads them again once the context is back; what was only ever rendered (the environment light) is made again here.
+    // Meanwhile nothing is stepped or drawn; the page shows its veil (onContextLost / onContextRestored).
+    this.lost = false;
+    this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; this.onContextLost?.(); }, false);
+    this.canvas.addEventListener("webglcontextrestored", () => {
+      this.app.studio?.restore?.(); this.lost = false; this.last = performance.now();
+      if (this.app.ready) { try { this.renderer.compile(this.scene, this.camera); this.render(); } catch (err) { console.warn(err); } }
+      this.onContextRestored?.();
+    }, false);
   }
 
   resize() {
@@ -95,15 +109,27 @@ export class LiveScene {
     if (app.hands) { this.step(1 / 60); if (!new URLSearchParams(location.search).has("noshape")) app.handShape = await shapeHands(app.character, this.base); app.cuffs = new URLSearchParams(location.search).has("nocuffs") || HOODIE || this.kind !== "hoodie" ? null : await loadCuffs(app.garment.hoodie, this.base); app.bakeCuffs = bakeCuffs; }
     this.idle0 = app.character.idle;
     app.setIdle = (n) => { if (app.character.setIdle(n) && app.hands) app.hands = new HandPose(app.character); return app.character.idle; };
-    // compile shaders and render one frame before revealing
+    // every picture to the GPU, one per task (textile.js uploadTextures); then compile shaders and render one frame before revealing
+    if (!Q0.has("texonce")) await uploadTextures(this.renderer, this.scene, true);
     this.step(1 / 60);
     this.renderer.compile(this.scene, this.camera);
+    if (!Q0.has("texonce")) await this.skinnedSpheres();
     this.render();
     app.ready = true;
     if (perfOn()) this.perf = new Perf(this);   // ?perf: measurement panel (nothing otherwise)
     track(1);
     requestAnimationFrame(this.loop);
     return app;
+  }
+
+  // The first frame sorts the skinned meshes by a bounding sphere of their skinned vertices, which three.js works out on the CPU the first
+  // time (every vertex through its bones; ~0.1 s for all of them). Worked out here instead, one mesh per task, in the same pose the first
+  // frame draws (nothing moves the bones before it): the same numbers, without one long stop (performance phase 2.5).
+  async skinnedSpheres() {
+    // the ones that frame draws: what the camera sees, and the depth copies (shadowproxy.js) the room-light depth picture draws (contact.js)
+    const list = [], pre = !!this.app.contact?.enabled; this.scene.updateMatrixWorld();
+    this.scene.traverseVisible((o) => { if (o.isSkinnedMesh && o.boundingSphere === null && (o.layers.test(this.camera.layers) || (pre && o.userData.depthOf))) list.push(o); });
+    for (const o of list) { await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); }); o.skeleton.update(); o.computeBoundingSphere(); }
   }
 
   step(dt) {
@@ -133,7 +159,7 @@ export class LiveScene {
       this.envBase = this.scene.environmentRotation.y;
     }
     const yaw = this.orbit.yaw;
-    const ax = new THREE.Vector3(0, 1, 0);
+    const ax = UP;
     st.key.position.copy(this.keyBase).applyAxisAngle(ax, yaw);
     st.rim.position.copy(this.rimBase).applyAxisAngle(ax, yaw);
     this.scene.environmentRotation.y = this.envBase - yaw;
@@ -191,6 +217,7 @@ export class LiveScene {
     // colour, prints and every picture in place, and the shader compiled, before the garment is put on (never shown untextured)
     setLook(s.mesh.material, p.look); setPrints(s.mesh.material, p.prints || []);
     await texturesReady(s.mesh.material);
+    if (!Q0.has("texonce")) await uploadTextures(this.renderer, s.mesh);
     await this.renderer.compileAsync(s.mesh, this.camera, this.scene).catch(() => {});
     if (id !== this.productWant) return false;
     app.input?.cancel?.();
@@ -210,6 +237,9 @@ export class LiveScene {
   render() {
     this.renderer.render(this.scene, this.camera);
   }
+
+  // after a product change: release from the GPU what neither this product nor the one before shows (trim.js); kept in memory
+  trimGpu() { if (!this.app.ready || this.lost) return null; return (this.trim ||= new GpuTrim(this.app, this.bottoms)).run(); }
 
   // adaptive sharpness: lower the pixel ratio only if that really makes frames faster. A fixed cap (iPhone Low Power
   // Mode = 30 fps) does not get faster, so the full ratio comes straight back and stays.
@@ -240,7 +270,7 @@ export class LiveScene {
     const now = performance.now();
     const dt = Math.min((now - this.last) / 1000, 1 / 20);
     this.last = now;
-    if (!document.hidden && this.visible && !this.paused) {      // paused: a flat lay covers the viewer; the same loop goes on, idle, pose and camera wait where they are
+    if (!document.hidden && this.visible && !this.paused && !this.lost) {      // paused: a flat lay covers the viewer; the same loop goes on, idle, pose and camera wait where they are
       if (this.app.ready && this.app.frameMs.length > 30) this.adapt(dt);
       this.step(dt);
       this.render();

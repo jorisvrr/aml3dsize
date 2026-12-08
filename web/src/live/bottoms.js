@@ -6,7 +6,8 @@
 // always agree, also between two solved heights (the two drapes and the two figures blended, as for the hoodie). Not simulated live: the
 // trousers follow the idle with their skin; hems and openings keep their solved shape.
 import * as THREE from "three";
-import { cottonMaterial, denimMaterial, setLook, setPrints, texturesReady } from "./textile.js";
+import { vfetch } from "./asset.js";
+import { cottonMaterial, denimMaterial, setLook, setPrints, texturesReady, uploadTextures } from "./textile.js";
 import { addInterior } from "./interior.js";
 import { Construction } from "./construction.js";
 
@@ -30,7 +31,7 @@ export class Bottoms {
   async load(kind) {
     if (this.items[kind]) return this.items[kind];
     return (this.items[kind] = (async () => {
-      const buf = await fetch(`${this.base}/${DIR(kind)}/mesh.bin`).then((r) => { if (!r.ok) throw new Error(`trousers ${kind} ${r.status}`); return r.arrayBuffer(); });
+      const buf = await vfetch(`${this.base}/${DIR(kind)}/mesh.bin`).then((r) => { if (!r.ok) throw new Error(`trousers ${kind} ${r.status}`); return r.arrayBuffer(); });
       const hl = new Uint32Array(buf, 0, 1)[0], H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), o = 4 + hl, B = (k, T) => new T(buf, o + H.blobs[k][0], H.blobs[k][1]);
       const n = H.n, m = H.m, X0 = B("X0", Float32Array), inv = B("inv", H.big ? Uint32Array : Uint16Array), F = B("F", H.bigm ? Uint32Array : Uint16Array), uv = B("uv", Float32Array), pr = B("pr", Float32Array), si = B("si", Uint8Array), sw = B("sw", Uint8Array), col = B("col", Uint8Array);
       const g0 = this.app.garment, sk = g0.tmpl.skeleton, names = sk.bones.map((b) => b.name), map = H.bones.map((b) => names.indexOf(b));
@@ -63,6 +64,7 @@ export class Bottoms {
       it.inside = addInterior(mesh, { maxY: 0.3, hemY: 0.2, band: kind === "denim" ? 0.032 : 0.04, ...L.inside, name: "inside" });
       it.con = new Construction(it);                                  // waistband / hem thickness, belt loops, button as geometry
       await texturesReady(mat);
+      if (!new URLSearchParams(location.search).has("texonce")) await uploadTextures(R, mesh);
       await R.compileAsync?.(mesh, this.app.camera, this.app.scene).catch(() => {});
       this.done[kind] = it; return it;
     })().catch((e) => { delete this.items[kind]; throw e; }));
@@ -70,7 +72,7 @@ export class Bottoms {
 
   drape(kind, key) {
     const id = `${DIR(kind)}/${key}`;
-    if (!this.cache.has(id)) { const p = fetch(`${this.base}/${id}.bin`).then((r) => { if (!r.ok) throw new Error(`${id}.bin ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b)); p.catch(() => this.cache.delete(id)); this.cache.set(id, p); if (this.cache.size > 24) this.cache.delete(this.cache.keys().next().value); }
+    if (!this.cache.has(id)) { const p = vfetch(`${this.base}/${id}.bin`).then((r) => { if (!r.ok) throw new Error(`${id}.bin ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b)); p.catch(() => this.cache.delete(id)); this.cache.set(id, p); if (this.cache.size > 24) this.cache.delete(this.cache.keys().next().value); }
     return this.cache.get(id);
   }
 

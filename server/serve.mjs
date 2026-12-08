@@ -7,7 +7,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { createGate, PRODUCT_PATHS } from "./gate.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web", "dist");
+const ROOT = process.env.DIST ? path.resolve(process.env.DIST) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web", "dist");   // DIST: another build (tests)
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || "127.0.0.1";
 const TYPES = {
@@ -45,7 +45,7 @@ const server = http.createServer(async (req, res) => {
     const ext = path.extname(target).toLowerCase();
     const headers = {
       "Content-Type": TYPES[ext] || "application/octet-stream",
-      "Cache-Control": ext === ".html" ? "no-store" : "private, no-cache",
+      "Cache-Control": ext === ".html" ? "no-store" : (rel.startsWith("/assets/") || (rel.startsWith("/live/") && url.searchParams.has("v"))) ? "private, max-age=31536000, immutable" : "private, no-cache",   // as vercel.json: content-versioned files may be kept
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "same-origin",
