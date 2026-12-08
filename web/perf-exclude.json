@@ -1,1 +1,0 @@
-{ "_note": "Legacy files under public/ that no default page path requests (checked with scripts/perf/requests.mjs over every product, size, body and phone setting). Kept in public/ for local comparisons; left out of the build output.", "files": [] }

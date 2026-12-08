@@ -2,6 +2,8 @@
 //   1 key light: sharp where two surfaces touch, softer the further the shadow-maker is away (as under a large soft box)
 //   2 room light (fill + soft boxes): blocked in narrow gaps, measured from a depth picture of the moving cloth
 // ?shadow=before: the shadows up to 3 Dec 2026.   ?soft=size,search,max,bias  ?occ=radius,strength,up,power,direct  (tests only)
+// ?ks=lit (test only, phase 3): no soft filter where the blocker search finds nothing. -8 % GPU, but it changes the fine contact lines
+// (hem, pocket, cuff creases; up to 0.11 % of pixels > 6 levels), so it is not used.
 import * as THREE from "three";
 import { PROXY_LAYER } from "./shadowproxy.js";
 
@@ -33,6 +35,7 @@ export function installSoftShadow(quality, span, depth) {
     // who blocks the light here: something to the side only counts if it stands far enough above this spot to be inside the light's cone
     float n = 0.0, g = 0.0;
     for ( int i = 0; i < ${B}; i ++ ) { vec2 o = softDisc( i, ${B}, phi ); o *= length( o ) * ${f(SOFT[1])}; float r = length( o ), raw = ( zr - texture2D( shadowMap, shadowCoord.xy + o / ${f(span)} ).r ) * ${f(depth)} + dot( o, sl ), k = smoothstep( 0.0, 0.002, raw - 1.2 * r ); n += k; g += raw * k; }
+    ${Q.get("ks") === "lit" ? "if ( n == 0.0 ) return 1.0;" : ""}
     float w = clamp( g / max( n, 0.01 ) * ${f(SOFT[0])} * 0.5, ${f((1.4 * span) / quality.shadowSize)}, ${f(SOFT[2])} ), s = 0.0;
     for ( int i = 0; i < ${N}; i ++ ) { vec2 o = softDisc( i, ${N}, phi ) * w; s += softTap( shadowMap, shadowMapSize, shadowCoord.xy + o / ${f(span)}, zr + ( dot( o, sl ) - length( o ) * cone ) * ${f(1 / depth)} ); }
     return mix( 1.0, s / ${N}.0, shadowIntensity );

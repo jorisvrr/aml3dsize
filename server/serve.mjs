@@ -17,7 +17,14 @@ const TYPES = {
   ".woff2": "font/woff2", ".ico": "image/x-icon", ".hdr": "application/octet-stream",
 };
 const COMPRESS = new Set([".html", ".js", ".css", ".json", ".glb", ".svg", ".csv", ".hdr"]);
+// ENCODING=vercel (measurements only): compress as the Vercel deployment does, measured 8 Dec 2026 on the live site: brotli at about
+// quality 3 for everything except pictures and fonts, also the .bin geometry files (hoodie_r1.bin 26.56 -> 15.52 MB live, 15.49 here)
+const VERCEL = process.env.ENCODING === "vercel", BR_SKIP = new Set([".webp", ".png", ".jpg", ".jpeg", ".woff2", ".ico", ".ktx2"]);
 const gzCache = new Map();
+// ARCHIVE=1 (local only): files moved out of the build into web/archive/live (legacy iterations, only reachable through debug switches such
+// as ?mesh=full, ?glb=full, ?garment=old) are served from there when the build does not have them. Off by default, so a local test of a
+// build sees exactly what the deployment has.
+const ARCHIVE = process.env.ARCHIVE ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "web", "archive") : null;
 
 if (!fs.existsSync(path.join(ROOT, "index.html"))) {
   console.error(`No build found at ${ROOT}. Run the web build first.`);
@@ -37,6 +44,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     let target = file;
+    if (ARCHIVE && rel.startsWith("/live/") && !fs.existsSync(target)) { const a = path.resolve(ARCHIVE, "." + rel); if (a.startsWith(ARCHIVE + path.sep) && fs.existsSync(a)) target = a; }
     if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) {
       // product pages are the one page (index.html), which picks the product from the address; anything else does not exist
       if (!PRODUCT_PATHS.includes(rel.replace(/\/+$/, "").replace(/\/index\.html$/, ""))) { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }).end("Not found."); return; }
@@ -55,6 +63,14 @@ const server = http.createServer(async (req, res) => {
     headers.ETag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`; // "no-cache": the browser asks first (and so passes the gate) before it uses a stored copy
     if (req.headers["if-none-match"] === headers.ETag) { res.writeHead(304, headers).end(); return; }
     const body = fs.readFileSync(target);
+    if (VERCEL && !BR_SKIP.has(ext) && /\bbr\b/.test(req.headers["accept-encoding"] || "")) {
+      const key = "br:" + target + ":" + st.mtimeMs;
+      let br = gzCache.get(key);
+      if (!br) gzCache.set(key, (br = zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 3, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length } })));
+      res.writeHead(200, { ...headers, "Content-Encoding": "br", "Content-Length": br.length });
+      res.end(req.method === "HEAD" ? undefined : br);
+      return;
+    }
     if (COMPRESS.has(ext) && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
       const key = target + ":" + fs.statSync(target).mtimeMs;
       let gz = gzCache.get(key);

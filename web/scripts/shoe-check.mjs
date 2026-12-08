@@ -108,9 +108,13 @@ if (process.env.ALL) {
   }
   console.log(fails ? `${fails} FAILED` : "all ok"); await b.close(); process.exit(fails ? 1 : 0);
 }
-// negative control: the rejected drape (hems behind the tongues, public/live/trousers/sweat_regress) must fail, or the test proves nothing
-{ const TT = TIMES.splice(0); TIMES.push(0); const f0 = fails; await open("black-sweatpants?trousers=regress"); await run("CONTROL rejected sweat drape"); TIMES.splice(0, 1, ...TT);
-  const caught = fails > f0; fails = f0 + (caught ? 0 : 1); console.log(caught ? "ok   control: the rejected drape is caught" : "FAIL control: the rejected drape was NOT caught"); }
+// negative control: the rejected drape (hems behind the tongues, web/archive/live/trousers/sweat_regress: outside the build since phase 3,
+// so the dev server or server/serve.mjs with ARCHIVE=1) must fail, or the test proves nothing. Its files must really load: a missing
+// fixture would "fail" for the wrong reason and make the control pass.
+{ const TT = TIMES.splice(0); TIMES.push(0); const f0 = fails, fx = []; const onr = (r) => { if (r.url().includes("/trousers/sweat_regress/")) fx.push(r.status()); }; p.on("response", onr);
+  await open("black-sweatpants?trousers=regress"); await run("CONTROL rejected sweat drape"); TIMES.splice(0, 1, ...TT); p.off("response", onr);
+  if (!fx.length || fx.some((s) => s !== 200)) { console.log("FAIL control fixture not loaded (statuses " + JSON.stringify(fx) + "): run against the dev server or serve.mjs with ARCHIVE=1"); fails = f0 + 1; } else {
+  const caught = fails > f0; fails = f0 + (caught ? 0 : 1); console.log(caught ? "ok   control: the rejected drape is caught" : "FAIL control: the rejected drape was NOT caught"); } }
 await open("washed-black-denim"); await run("denim default");
 await open("black-sweatpants"); await run("sweat default");
 await open("blue-tshirt"); await run("tee + jeans");

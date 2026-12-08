@@ -15,7 +15,7 @@ const check = async () => {
   const out = { login: L.status, served, want, live: served === want, routes: {}, files: {}, noCookie: {} };
   for (const r of ["/black-hoodie", "/washed-black-denim", "/black-sweatpants", "/blue-tshirt"]) out.routes[r] = (await g(r, true, true)).status;
   for (const f of ["/live/trousers/denim/mesh.bin", "/live/trousers/denim/orig_W28.bin", "/live/trousers/denim/170_average_W30.bin", "/live/trousers/sweat/180_slim_S.bin", "/live/shoes_37.bin"]) out.files[f] = (await g(f)).status;
-  for (const f of ["/live/trousers/denim/mesh.bin", "/live/shoes_37.bin", "/live/character_fashion.glb"]) out.noCookie[f] = (await g(f, false)).status;
+  for (const f of ["/live/trousers/denim/mesh.bin", "/live/shoes_37.bin", "/live/character_fashion_w.glb"]) out.noCookie[f] = (await g(f, false)).status;
   out.lastModified = page.headers.get("last-modified"); out.age = page.headers.get("age");
   return { ok: out.live, line: JSON.stringify(out) };
 };
