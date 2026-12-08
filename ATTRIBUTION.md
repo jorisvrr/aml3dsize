@@ -43,7 +43,8 @@ not redistributed.
 ## AML artwork and brand
 
 The À Main Levée name and the tiger back graphic are AML's property, used here from AML's own small preview files.
-They appear in the print pictures `web/public/live/tex/print_*.webp` and in `docs/demo-recording.mp4`.
+They appear in the print pictures `web/public/live/tex/print_*.webp`, the loading picture `web/public/page/nolita-tiger-black.webp`,
+the site icon `web/public/favicon.ico` (the tiger's head from that picture) and in `docs/demo-recording.mp4`.
 
 **This repository must stay private.** Do not make it public, and do not host the demo publicly, until AML has given
 permission for its artwork. The password gate does not change that.
