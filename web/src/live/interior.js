@@ -25,7 +25,15 @@ export function addInterior(mesh, { maxY = 0.28, hemY = 0.2, band = 0.032, inner
   const tris = [], used = new Uint8Array(n);
   for (let t = 0; t < idx.length; t += 3) if (P.getY(idx[t]) < maxY && P.getY(idx[t + 1]) < maxY && P.getY(idx[t + 2]) < maxY) { tris.push(idx[t], idx[t + 1], idx[t + 2]); used[idx[t]] = used[idx[t + 1]] = used[idx[t + 2]] = 1; }
   const hemD = new Float32Array(n).fill(1);
-  for (let i = 0; i < n; i++) if (used[i]) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); let d = 1e9; for (let r = 0; r < ring.length; r += 3) { const dx = x - ring[r], dy = y - ring[r + 1], dz = z - ring[r + 2], q = dx * dx + dy * dy + dz * dz; if (q < d) d = q; } hemD[i] = Math.sqrt(d); }
+  // the nearest hem point through a k-d tree of the hem points: the same minimum with the same arithmetic as comparing every hem point
+  // (a branch is skipped only when its splitting plane is already at least as far as the best so far, so no nearer point can be in it)
+  const R = ring.length / 3, ord = Int32Array.from({ length: R }, (_, k) => k * 3), node = new Int32Array(R), ax = new Int8Array(R);
+  const build = (lo, hi, dep, at) => { if (lo >= hi) return; const a = dep % 3, mid = (lo + hi) >> 1, part = Array.from(ord.subarray(lo, hi)).sort((u, v) => ring[u + a] - ring[v + a]); ord.set(part, lo); node[mid] = ord[mid]; ax[mid] = a; build(lo, mid, dep + 1); build(mid + 1, hi, dep + 1); };
+  build(0, R, 0);
+  let x = 0, y = 0, z = 0, d = 1e9;
+  const near = (lo, hi) => { if (lo >= hi) return; const mid = (lo + hi) >> 1, r = node[mid], dx = x - ring[r], dy = y - ring[r + 1], dz = z - ring[r + 2], q = dx * dx + dy * dy + dz * dz; if (q < d) d = q;
+    const a = ax[mid], g = a === 0 ? dx : a === 1 ? dy : dz; if (g < 0) { near(lo, mid); if (g * g < d) near(mid + 1, hi); } else { near(mid + 1, hi); if (g * g < d) near(lo, mid); } };
+  for (let i = 0; i < n; i++) if (used[i]) { x = P.getX(i); y = P.getY(i); z = P.getZ(i); d = 1e9; near(0, R); hemD[i] = Math.sqrt(d); }
   const ig = new THREE.BufferGeometry();
   for (const k of ["position", "normal", "uv", "skinIndex", "skinWeight"]) if (g.attributes[k]) ig.setAttribute(k, g.attributes[k]);
   ig.setAttribute("hemD", new THREE.BufferAttribute(hemD, 1));

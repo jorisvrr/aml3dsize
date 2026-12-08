@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { on as liveShadow, installSoftShadow } from "./contact.js";
+import { proxyShadows } from "./shadowproxy.js";
 
 export const BG = new THREE.Color("#f1f0ee");
 
@@ -57,7 +58,7 @@ export async function createStudio(scene, renderer, quality, base = "/live") {
   const key = new THREE.DirectionalLight("#fff6ec", 2.5);
   key.position.set(-3.1, 4.3, 2.0);
   key.target.position.set(0, 0.9, 0);
-  key.castShadow = true;
+  key.castShadow = true; proxyShadows(key);
   key.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
   key.shadow.camera.near = 1.0;
   key.shadow.camera.far = 10;
@@ -74,7 +75,9 @@ export async function createStudio(scene, renderer, quality, base = "/live") {
   const rim = new THREE.DirectionalLight("#ffffff", 0.45);
   rim.position.set(1.8, 2.6, -2.8);
   scene.add(rim);
+  let lastCfg = {};
   const apply = (cfg = {}) => {
+    lastCfg = cfg;
     const f = new URLSearchParams(location.search).has("noface") ? {} : FACE_LIGHT, L = { ...LIGHT, ...f, ...cfg, key: { ...LIGHT.key, ...f.key, ...cfg.key } };
     scene.environment?.dispose?.(); scene.environment = softboxEnv(renderer, L); scene.environmentIntensity = L.envIntensity; renderer.toneMappingExposure = L.exposure;
     key.position.set(...L.key.pos); key.intensity = L.key.intensity; key.color.set(L.key.color); key.shadow.radius = L.key.radius; key.shadow.normalBias = liveShadow() ? 0.003 : L.key.normalBias; key.shadow.bias = liveShadow() ? 0 : L.key.bias;
@@ -102,5 +105,7 @@ export async function createStudio(scene, renderer, quality, base = "/live") {
   ao.rotation.x = -Math.PI / 2;
   ao.position.y = 0.001;
   scene.add(ao);
-  return { key, rim, fill, floor, ao, apply, before };
+  // after a lost WebGL context comes back: the environment light is a rendered texture (not kept data), so it is made again
+  const restore = () => { if (!before) apply(lastCfg); };
+  return { key, rim, fill, floor, ao, apply, before, restore };
 }

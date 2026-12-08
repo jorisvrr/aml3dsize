@@ -233,8 +233,9 @@ async function transition(first = false) {
   if (id !== tId) return;
   paintProduct(); paintSizes(); paintCards(); lockBody(); say(); $("loading").textContent = "";
   cards.classList.remove("fading"); veil.classList.remove("on");
+  if (!first) setTimeout(() => { if (id === tId) live?.trimGpu(); }, 0);   // GPU memory: only this product and the one before stay uploaded
 }
-$("retry").addEventListener("click", () => transition());
+$("retry").addEventListener("click", () => (live?.lost ? location.reload() : transition()));   // a 3D view that did not come back: the page again
 
 // ------------------------------------------------------------------ image views (top left of the viewer): the product's own front / back
 // flat lay (web/scripts/flats.py; only verified pictures, a side without one is not offered, no thumbnails at all without any) and the 3D
@@ -284,6 +285,12 @@ async function boot() {
   const scene = new LiveScene(host, { base: "/live", kind: topP.garment, view: viewOf(product), onProgress: (p) => (loading.textContent = p < 1 ? `Loading… ${Math.round(p * 100)}%` : "") });
   // test hooks only with ?debug (automated verification); nothing is exposed otherwise
   if (new URLSearchParams(location.search).has("debug")) Object.assign(window as unknown as Record<string, unknown>, { live: scene, app: scene.app });
+  // the GPU took the 3D view away (memory pressure, driver reset): the veil covers it until it is back, with the same pose and camera;
+  // if it does not come back within 8 s, "Try again" reloads the page
+  const failText = veilFail.querySelector("span")!, failText0 = failText.textContent; let lostT = 0;
+  scene.onContextLost = () => { veil.classList.add("on"); veil.classList.remove("failed"); veilFail.hidden = true; loading.textContent = "Restoring the 3D view…"; clearTimeout(lostT);
+    lostT = window.setTimeout(() => { if (scene.lost) { veil.classList.add("failed"); failText.textContent = "The 3D view could not be restored."; veilFail.hidden = false; loading.textContent = ""; } }, 8000); };
+  scene.onContextRestored = () => { clearTimeout(lostT); failText.textContent = failText0; veilFail.hidden = true; veil.classList.remove("failed"); loading.textContent = ""; frames(2).then(() => { if (!scene.lost) veil.classList.remove("on"); }); };
   await scene.load();
   live = scene;
   scrollFriendlyTouch(scene);

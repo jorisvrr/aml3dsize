@@ -1,10 +1,11 @@
 // Small cloth corrections for dragged arms. For five positions of each arm the hoodie was relaxed as cloth outside the browser
 // (no tearing, no skin showing); here those five shapes are blended by the direction of the upper arm. At rest: no change at all.
 import * as THREE from "three";
+import { vfetch } from "./asset.js";
 import { addPatch } from "./textile.js";
 
 export async function loadArmShape(app, mesh, url) {
-  const buf = await fetch(url).then((r) => { if (!r.ok) throw new Error(`${url} ${r.status}`); return r.arrayBuffer(); });
+  const buf = await vfetch(url).then((r) => { if (!r.ok) throw new Error(`${url} ${r.status}`); return r.arrayBuffer(); });
   const n = new Uint32Array(buf, 0, 1)[0], man = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o = 4 + n, K = man.poses.length;
   const use = new Uint32Array(buf, o, man.m), q = new Int16Array(buf, o + 4 * man.m, man.m * K * 3);
   // rows of 2048 texels; a point's block number is a vertex attribute (0 = no correction). It was a second texture: with the bones,

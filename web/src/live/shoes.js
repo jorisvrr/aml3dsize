@@ -3,6 +3,7 @@
 // The geometry is fitted onto the mannequin's feet in the bind pose (worn: the tongue, laces and upper lie on the foot) and skinned
 // to the foot and toe bones, so it takes over the scan sneakers' place in outfit.glb exactly. ?shoes=scan shows the old ones.
 import * as THREE from "three";
+import { vfetch } from "./asset.js";
 import { occludable } from "./contact.js";
 import { addPatch } from "./textile.js";
 
@@ -50,7 +51,7 @@ function material(part, mpu, weave) {
 export async function replaceShoes(app, base, root) {
   const groups = {}; root.traverse((o) => { if (/^Shoe_[LR]$/.test(o.name)) groups[o.name.slice(-1)] = o; });
   if (!groups.L || !groups.R) return null;
-  const buf = await fetch(`${base}/shoes_37.bin`).then((r) => { if (!r.ok) throw new Error(`shoes ${r.status}`); return r.arrayBuffer(); });
+  const buf = await vfetch(`${base}/shoes_37.bin`).then((r) => { if (!r.ok) throw new Error(`shoes ${r.status}`); return r.arrayBuffer(); });
   const jl = new DataView(buf).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, jl))), at = 4 + jl;
   const weave = canvasMaps(), mats = {}, made = { L: [], R: [] };
   for (const side of ["L", "R"]) {

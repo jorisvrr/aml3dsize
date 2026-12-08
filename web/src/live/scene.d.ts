@@ -16,6 +16,10 @@ export declare class LiveScene {
   app: LiveApp;
   canvas: HTMLCanvasElement;
   paused?: boolean;
+  lost?: boolean;
+  trimGpu(): { textures: number; geometries: number } | null;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
   load(): Promise<LiveApp>;
   setSize(size: string): void;
   setFit(next: { h?: number | null; build?: string; size?: string }): Promise<boolean>;

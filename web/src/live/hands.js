@@ -3,6 +3,7 @@
 // None of the clip's own finger movement is kept, so the pose is the same in the idle, every drag and after release. Every angle is
 // measured in the hand's own frame (along / towards the thumb / towards the palm): left and right match.
 import * as THREE from "three";
+import { vfetch } from "./asset.js";
 
 const D = Math.PI / 180, F = ["Index", "Middle", "Ring", "Pinky"];
 // wrist, relative to the modelled hand: out = straighten (away from the palm), side = towards the thumb, back = palm turned a little backwards
@@ -90,19 +91,19 @@ const _M = new THREE.Matrix4(), _T = new THREE.Matrix4(), _L = new THREE.Matrix3
 function toRest(mesh, i, d) { const g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, e = new Float32Array(16); for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (!w) continue; const b = si.getComponent(i, k); _M.multiplyMatrices(mesh.skeleton.bones[b].matrixWorld, mesh.skeleton.boneInverses[b]); for (let z = 0; z < 16; z++) e[z] += _M.elements[z] * w; } _T.fromArray(e).premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix).premultiply(mesh.matrixWorld); return d.clone().applyMatrix3(_L.setFromMatrix4(_T).invert()); }
 
 // new normals for the cuffs after their shape changed (split points at the same place share one)
-export function cuffNormals(hoodie) { const g = hoodie.geometry, pos = g.attributes.position, col = g.attributes.color, nor = g.attributes.normal, ix = g.index, acc = new Map(), V = THREE.Vector3, A = new V(), B = new V(), C = new V(), key = (i) => [pos.getX(i), pos.getY(i), pos.getZ(i)].map((x) => x.toFixed(5)).join(), rib = (i) => col.getX(i) > 0.5 && Math.abs(pos.getX(i)) > 0.4; const pts = new Map();
+export function cuffNormals(hoodie) { const g = hoodie.geometry, pos = g.attributes.position, col = g.attributes.color, nor = g.attributes.normal, ix = g.index, acc = new Map(), V = THREE.Vector3, A = new V(), B = new V(), C = new V(), KC = new Array(pos.count), key = (i) => (KC[i] ??= [pos.getX(i), pos.getY(i), pos.getZ(i)].map((x) => x.toFixed(5)).join()), rib = (i) => col.getX(i) > 0.5 && Math.abs(pos.getX(i)) > 0.4; const pts = new Map();
   for (let k = 0; k < ix.count; k += 3) { const t = [ix.getX(k), ix.getX(k + 1), ix.getX(k + 2)]; if (!t.every(rib)) continue; A.fromBufferAttribute(pos, t[0]); B.fromBufferAttribute(pos, t[1]); C.fromBufferAttribute(pos, t[2]); const n = B.sub(A).cross(C.sub(A)); for (const i of t) { const q = key(i); (acc.get(q) || acc.set(q, new V()).get(q)).add(n); pts.set(i, q); } }
   pts.forEach((q, i) => { const n = acc.get(q).clone().normalize(); nor.setXYZ(i, n.x, n.y, n.z); }); nor.needsUpdate = true; return pts.size; }
 
 // baked cuffs: one set of offsets per size, blended while the size changes
-export async function loadCuffs(hoodie, base) { const buf = await fetch(`${base}/cuffs.bin`, { cache: "no-store" }).then((r) => r.arrayBuffer()), n = new Uint32Array(buf, 0, 1)[0], ids = new Uint32Array(buf, 4, n), d = [0, 1, 2, 3].map((k) => new Float32Array(buf, 4 + n * 4 + k * n * 12, n * 3)), g = hoodie.geometry, p = g.attributes.position, b = new Float32Array(n * 3); ids.forEach((i, k) => { b[k * 3] = p.getX(i); b[k * 3 + 1] = p.getY(i); b[k * 3 + 2] = p.getZ(i); }); const lo = ids.reduce((a, x) => Math.min(a, x), 1e9), hi = ids.reduce((a, x) => Math.max(a, x), 0), K = [-0.006, 0, 0.012, 0.024]; let last = null;
+export async function loadCuffs(hoodie, base) { const buf = await vfetch(`${base}/cuffs.bin`).then((r) => r.arrayBuffer()), n = new Uint32Array(buf, 0, 1)[0], ids = new Uint32Array(buf, 4, n), d = [0, 1, 2, 3].map((k) => new Float32Array(buf, 4 + n * 4 + k * n * 12, n * 3)), g = hoodie.geometry, p = g.attributes.position, b = new Float32Array(n * 3); ids.forEach((i, k) => { b[k * 3] = p.getX(i); b[k * 3 + 1] = p.getY(i); b[k * 3 + 2] = p.getZ(i); }); const lo = ids.reduce((a, x) => Math.min(a, x), 1e9), hi = ids.reduce((a, x) => Math.max(a, x), 0), K = [-0.006, 0, 0.012, 0.024]; let last = null;
   const set = (x) => { if (last !== null && Math.abs(x - last) < 1e-5) return; const first = last === null; last = x; let a = 0; while (a < 2 && x > K[a + 1]) a++; const t = Math.min(1, Math.max(0, (x - K[a]) / (K[a + 1] - K[a]))), A = d[a], B = d[a + 1]; for (let k = 0; k < n; k++) p.setXYZ(ids[k], b[k * 3] + A[k * 3] + (B[k * 3] - A[k * 3]) * t, b[k * 3 + 1] + A[k * 3 + 1] + (B[k * 3 + 1] - A[k * 3 + 1]) * t, b[k * 3 + 2] + A[k * 3 + 2] + (B[k * 3 + 2] - A[k * 3 + 2]) * t); if (!first) { p.clearUpdateRanges?.(); p.addUpdateRange?.(lo * p.itemSize, (hi - lo + 1) * p.itemSize); } p.needsUpdate = true; };
   set(0); cuffNormals(hoodie); return { set, points: n }; }
 
 // Reshaped wrist and back of the hand (tools/shape_hands.py): the stored offsets are in the posed hand's own frame and are taken
 // back through the skinning once, so they hold in every pose. Original mesh file untouched; normals are rebuilt where it moved.
 export async function shapeHands(character, base) {
-  const buf = await fetch(`${base}/hands.bin`, { cache: "no-store" }).then((r) => r.arrayBuffer()), [nl, nr] = new Uint32Array(buf, 0, 2), { body, bones } = character, g = body.geometry, V = THREE.Vector3; let o = 8; body.skeleton.update();
+  const buf = await vfetch(`${base}/hands.bin`).then((r) => r.arrayBuffer()), [nl, nr] = new Uint32Array(buf, 0, 2), { body, bones } = character, g = body.geometry, V = THREE.Vector3; let o = 8; body.skeleton.update();
   const full = (a) => { const f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } return new THREE.BufferAttribute(f, 3); };
   const pos = full(g.attributes.position), nor = full(g.attributes.normal), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, sk = body.skeleton, moved = new Map(); const old = pos.clone();
   const rest = (n) => { const q = new THREE.Quaternion(); sk.boneInverses[sk.bones.findIndex((b) => b.name === n)].clone().invert().decompose(new V(), q, new V()); return q; }, at = (n) => new V().setFromMatrixPosition(sk.boneInverses[sk.bones.findIndex((b) => b.name === n)].clone().invert());
@@ -113,7 +114,7 @@ export async function shapeHands(character, base) {
       T.fromArray(e).premultiply(body.bindMatrixInverse).multiply(body.bindMatrix).premultiply(body.matrixWorld); w.applyMatrix3(new THREE.Matrix3().setFromMatrix4(T).invert()); pos.setXYZ(i, pos.getX(i) + w.x, pos.getY(i) + w.y, pos.getZ(i) + w.z); moved.set(i, w.length()); }
   }
   // smooth normals over split points (same rest position) for everything that moved and its neighbours
-  const key = (i) => `${old.getX(i).toFixed(5)},${old.getY(i).toFixed(5)},${old.getZ(i).toFixed(5)}`, acc = new Map(), ix = g.index, hit = new Set(); const A = new V(), B = new V(), C = new V();
+  const KC = new Array(old.count), key = (i) => (KC[i] ??= `${old.getX(i).toFixed(5)},${old.getY(i).toFixed(5)},${old.getZ(i).toFixed(5)}`), acc = new Map(), ix = g.index, hit = new Set(); const A = new V(), B = new V(), C = new V();
   for (let k = 0; k < ix.count; k += 3) { const t = [0, 1, 2].map((j) => ix.getX(k + j)); if (t.some((i) => moved.has(i))) t.forEach((i) => hit.add(key(i))); }
   const touch = new Map(); for (let k = 0; k < ix.count; k += 3) { const t = [0, 1, 2].map((j) => ix.getX(k + j)), ks = t.map(key); if (!ks.some((x) => hit.has(x))) continue; A.fromBufferAttribute(pos, t[0]); B.fromBufferAttribute(pos, t[1]); C.fromBufferAttribute(pos, t[2]); const fn = B.sub(A).cross(C.sub(A)); t.forEach((i, j) => { if (!hit.has(ks[j])) return; (acc.get(ks[j]) || acc.set(ks[j], new V()).get(ks[j])).add(fn); touch.set(i, ks[j]); }); }
   touch.forEach((k, i) => { const n = acc.get(k).clone().normalize(); nor.setXYZ(i, n.x, n.y, n.z); });
