@@ -1,5 +1,8 @@
 """Skeleton-tiger print artwork for the Nolita Tiger Skeleton long sleeves (Optic White, Jet Black), from the artwork the user supplied on
 8 Dec 2026 (five PNGs, kept unchanged in the git-ignored source/collection/references/skeleton_supplied_2026-12-08/).
+THIS IS A GENERATED RECONSTRUCTION, NOT AML'S ORIGINAL PRINT FILE: the user supplied it as a generated reconstruction of the print seen in
+the AML product pictures. Visible differences with those pictures: the sleeve lettering is a solid serif and about half as long relative to
+the tiger as in the pictures (there: larger outlined letters, ~2/3 of the print length); line detail cannot be compared (prints ~60 px).
    python3 web/scripts/print_skel_art.py            (from the repo root)
 
 Which file is used (compared with the AML product picture, source/collection/references/skeleton_ls_optic_white.png):

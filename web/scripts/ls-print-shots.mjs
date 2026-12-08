@@ -11,7 +11,7 @@ const c = await b.newContext({ viewport: { width: 1600, height: 1100 }, deviceSc
 const warn = new Set(); p.on("console", (m) => { if (/texture units|GL_INVALID|WebGL: |error|404/i.test(m.text())) warn.add(m.text().slice(0, 160)); }); p.on("pageerror", (e) => warn.add("ERR " + String(e).slice(0, 160)));
 p.on("response", (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) warn.add(`${r.status()} ${r.url()}`); });
 const V = { front: [0, 0.05, 2.6, 1.1], back: [3.14, 0.05, 2.6, 1.1], left: [1.57, 0.05, 2.6, 1.1], right: [-1.57, 0.05, 2.6, 1.1],
-  chest: [0, 0.02, 0.8, 1.3, 0.12],
+  chest: [0, 0.02, 0.8, 1.3, 0.12], torso: [0, 0.0, 3.2, 1.3], frontclose: [0, 0.0, 1.9, 1.1], backclose: [3.14, 0.0, 1.9, 1.1],
   sleeveA_front: [0.45, 0.0, 1.1, 1.1, 0.27], sleeveA_out: [1.57, 0.0, 1.1, 1.1, 0.27], sleeveA_back: [2.7, 0.0, 1.1, 1.1, 0.27],
   sleeveB_front: [-0.45, 0.0, 1.1, 1.1, -0.27], sleeveB_out: [-1.57, 0.0, 1.1, 1.1, -0.27], sleeveB_back: [-2.7, 0.0, 1.1, 1.1, -0.27] };
 let first = true;

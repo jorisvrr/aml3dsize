@@ -246,18 +246,20 @@ Both: knit gives way when pushed together (`comp=100`), self-contact 8 mm. Long-
 
 ## Skeleton long-sleeve prints (8 Dec 2026)
 
-Artwork supplied by the user on 8 Dec (five PNGs, kept unchanged in the git-ignored `source/collection/references/skeleton_supplied_2026-12-08/`). Chosen by comparing them with the AML product picture (`skeleton_ls_optic_white.png`):
+**The artwork is a generated reconstruction, not AML's original print file.** The user supplied five generated reconstructions on 8 Dec (kept unchanged in the git-ignored `source/collection/references/skeleton_supplied_2026-12-08/`). Chosen by comparing them with the AML product pictures (`skeleton_ls_optic_white.png`, `skeleton_ls_jet_black.png`):
 
 | Use | File | Why |
 |---|---|---|
-| Chest | Leaping tiger black ink chest print-2.png | "À MAIN LEVÉE" arched over the tiger, tail curled up left, "NOLITA' NEW YORK" below: the layout in the picture |
-| Sleeves | À main levée leaping tiger stencil-4.png | tiger down the sleeve (tail up, head to the cuff) with the lettering turned along it, as in the picture |
-| not used | #1 (same shapes with a glow), #3 (upright stacked letters), #5 (straight lettering) | do not match the picture |
+| Chest | Leaping tiger black ink chest print-2.png | "À MAIN LEVÉE" arched over the tiger, tail curled up left, "NOLITA' NEW YORK" below: the layout in the pictures |
+| Sleeves | À main levée leaping tiger stencil-4.png | tiger down the sleeve (tail up, head to the cuff) with the lettering turned along it |
+| not used | #1 (same shapes with a glow), #3 (upright stacked letters), #5 (straight lettering) | do not match the pictures |
+
+Known differences of the reconstruction with the pictures: the sleeve lettering is a solid serif and about half as long relative to the tiger (pictures: larger outlined letters over ~2/3 of the print length). Not scaled or redrawn to hide that.
 
 `web/scripts/print_skel_art.py` takes only the alpha channel (white on black, cropped; nothing redrawn, turned or retyped) → `print_skel_chest.webp` (1495 × 885), `print_skel_sleeve.webp` (670 × 2086).
 
-Placement (products.json, size-M pattern metres; it grades with the size):
-- Chest: panel F, wearer's left, 15 cm wide, centre 12.5 cm from the centre front, top 20 cm under the panel top. Same size as the user's own correction for the Washed Frost chest print (the picture alone would give ~20 cm, the same over-estimate as for the Frost print).
-- Sleeves: 7.2 cm × 22.4 cm, top 13 cm under the sleeve top; the gap between tiger and lettering on the top line of the sleeve, so the tiger is seen from the front and the lettering from the back, as in the picture. Both sleeves `mirror: true`: the wearer's left sleeve then reads "À MAIN LEVÉE" normally and the right sleeve shows the mirror image — as the AML picture shows it (its right sleeve is mirrored). If AML prints the right sleeve unmirrored, only `mirror` on SR changes (the tiger would then face the back).
-- Ink colours unchanged (opticWhite grey ink, jetBlack light-grey ink, as in the pictures).
-- Browser check: `web/scripts/ls-print-shots.mjs` (front, back, sides, chest, both sleeves front and back; `SIZES=XS,XXL` clicks the sizes as a visitor).
+**Chest size, from the long sleeves' own pictures** (not the Frost tee). The pictures are ghost-mannequin shots: the visible body width is the diameter of the body, not the flat chest (61 cm), so the scale is taken from the length (back neck → hem = chart length 68.5 cm, M). As shares of that length, Optic White / Jet Black: print width 0.198 / 0.206 → **~14 cm**; left edge 0.057 / 0.074 from the centre; top 0.20 / 0.23 under the back neck. The browser render at 15 cm measured 0.22 / 0.066 / 0.25 the same way, so the print is now 14 cm wide and 2 cm higher (top −0.18). Centre 10 cm from the centre front (the pictures give ~12): in 3D, with the arms down, the dropped sleeve covers the front from about 17 cm out at chest height, and at 12 cm the tiger's head disappeared under the sleeve at XS and M (whole at 10 cm in XS, M, XXL).
+
+**Sleeves: tiger and lettering placed separately.** `setPrints` takes a `crop` (part of the artwork) per print, so the tiger and the lettering of one artwork can be placed apart (still two print textures, four slots). Wearer's left (SL): the whole artwork, `mirror`, gap between tiger and lettering on the sleeve's top line → tiger on the front, "À MAIN LEVÉE" readable on the back. Wearer's right (SR): tiger (crop u 0–0.761) mirrored, as the pictures show it (the two sleeves' tigers mirror each other), and the lettering (crop u 0.761–1) placed on its own, **not mirrored, readable** on the back. The AML pictures show the right sleeve's lettering mirrored; we read that as a mock-up effect (the whole sleeve artwork mirrored) and keep the text readable. Placement 7.2 cm × 22.4 cm, top 13 cm under the sleeve top. Side-by-side check: picture vs browser per sleeve, front and back.
+- Ink colours unchanged (opticWhite grey ink, jetBlack light-grey ink, as in the pictures). Other garments' prints pixel-identical after the shader change (tex-shots hoodie, tees, denim: max difference 0).
+- Browser check: `web/scripts/ls-print-shots.mjs` (front, back, sides, chest, torso, both sleeves front and back; `SIZES=XS,XXL` clicks the sizes as a visitor).

@@ -87,17 +87,19 @@ void stitches( vec2 uv ) {
 `;
 
 // Prints placed in the sewing pattern (collection garments): uPA = ( panel base, centre x, top y, width ) in metres, uPB = ( height / width,
-// mirror, on, artwork 0 | 1 ), uPR = turn of each print (radians, counter-clockwise as seen from outside). Two print textures at most
+// mirror, on, artwork 0 | 1 ), uPR = turn of each print (radians, counter-clockwise as seen from outside), uPC = the part of the artwork
+// used ( u0, v0, u1, v1 in texture uv, v up; default the whole picture), so two parts of one artwork can be placed apart. Two print textures at most
 // (the 16 texture units of a phone leave no room for more). vPr = ( panel base + pattern x, 1 - pattern y ).
-const SLOT = `uniform sampler2D tBack, tChest; uniform vec4 uPA[ 4 ], uPB[ 4 ], uPR; uniform vec3 uInk; varying vec2 vPr; vec2 cGx, cGy; float cInk;
+const SLOT = `uniform sampler2D tBack, tChest; uniform vec4 uPA[ 4 ], uPB[ 4 ], uPC[ 4 ], uPR; uniform vec3 uInk; varying vec2 vPr; vec2 cGx, cGy; float cInk;
 float ink( sampler2D t, vec2 p ) { float f = textureGrad( t, clamp( p, 0.0, 1.0 ), cGx, cGy ).r, w = clamp( ( abs( dFdx( f ) ) + abs( dFdy( f ) ) ) * 0.75, 0.02, 0.5 ); vec2 q = step( vec2( 0.002 ), p ) * step( p, vec2( 0.998 ) );
   return q.x * q.y * smoothstep( 0.5 - w, 0.5 + w, f ); }
-float slot( vec4 A, vec4 B, float R ) {
+float slot( vec4 A, vec4 B, vec4 C, float R ) {
   if ( B.z < 0.5 || abs( vPr.x - A.x ) > 1.0 ) return 0.0;
   float hh = A.w * B.x, c = cos( R ), s = sin( R ); vec2 d = vec2( vPr.x - A.x - A.y, 1.0 - vPr.y - A.z + 0.5 * hh ), r = vec2( c * d.x + s * d.y, - s * d.x + c * d.y );
-  vec2 p = vec2( B.y * r.x / A.w + 0.5, 0.5 + r.y / hh ); vec2 gx = cGx, gy = cGy;
-  cGx = vec2( B.y * ( c * gx.x - s * gx.y ) / A.w, ( - s * gx.x - c * gx.y ) / hh ); cGy = vec2( B.y * ( c * gy.x - s * gy.y ) / A.w, ( - s * gy.x - c * gy.y ) / hh );
-  float i = B.w < 0.5 ? ink( tChest, p ) : ink( tBack, p ); cGx = gx; cGy = gy; return i; }`;
+  vec2 p = vec2( B.y * r.x / A.w + 0.5, 0.5 + r.y / hh ); vec2 gx = cGx, gy = cGy, cs = C.zw - C.xy;
+  cGx = cs * vec2( B.y * ( c * gx.x - s * gx.y ) / A.w, ( - s * gx.x - c * gx.y ) / hh ); cGy = cs * vec2( B.y * ( c * gy.x - s * gy.y ) / A.w, ( - s * gy.x - c * gy.y ) / hh );
+  vec2 q = step( vec2( 0.0 ), p ) * step( p, vec2( 1.0 ) ); p = C.xy + clamp( p, 0.0, 1.0 ) * cs;
+  float i = q.x * q.y * ( B.w < 0.5 ? ink( tChest, p ) : ink( tBack, p ) ); cGx = gx; cGy = gy; return i; }`;
 const AO = `#include <aomap_fragment>
   reflectedLight.indirectSpecular = clamp( reflectedLight.indirectSpecular, 0.0, 64.0 );   // on some GPUs one channel of the environment reflection comes out NaN / negative on single pixels (a black dot on light cloth)
   float fAo = mix( 1.0, vC.b, AO_K * uAo );
@@ -129,7 +131,7 @@ export function cottonMaterial(renderer, base, mpu, name = "hoodie") {
     ...f, tKnit: { value: tileArray(base, ["tile_jersey", "tile_rib", "tile_loop", "detail_cotton_far"], 1024, renderer) }, tDet: { value: L(R1(name) && NEW ? "detail_cotton2" : "detail_cotton") }, uCm: { value: 0.146 }, uNor: { value: 0.8 }, uRough: { value: 0.35 }, uFr: { value: 0.075 }, uDet: { value: name === "hoodie_r1" && NEW ? 1.5 : 0.36 }, uWear: { value: name === "hoodie_r1" ? 0.55 : 0 }, uFar: { value: 2.6 },
     tBack: { value: L("print_back", { repeat: false }) }, tChest: { value: L("print_chest", { repeat: false }) },
     // collection garments: up to four prints placed in the sewing pattern (setPrints)
-    uPA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1, 0, 0, 1)) }, uPB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 1, 0, 0)) }, uPR: { value: new THREE.Vector4() },
+    uPA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1, 0, 0, 1)) }, uPB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 1, 0, 0)) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uPR: { value: new THREE.Vector4() },
     uM: { value: mpu, base }, uInk: { value: new THREE.Color(0.60, 0.592, 0.565) }, uThread: { value: new THREE.Color(0.030, 0.0296, 0.030) }, uTh: { value: new THREE.Vector2(0.0026, 0.00026) },
     uAo: { value: 1 }, uTone: { value: 1.0 }, uYarn: { value: 0.55 }, uRelief: { value: 1.0 }, uStitch: { value: 0.9 },
   };
@@ -163,7 +165,7 @@ ${N ? `  // supplied jersey: knit columns upright, one column 0.77 mm; its own t
   diffuseColor.rgb *= 1.0 - 0.22 * cNear * exp( -sq( cSide / ( uTh.y * 2.4 ) ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, uThread, cThread );
   cGx = dFdx( vPr ); cGy = dFdy( vPr ); if ( vPr.x < 15.0 ) { float iA = ink( tChest, vPr - vec2( 10.0, 0.0 ) ), iB = ink( tBack, vPr ); cInk = vPr.x > 5.0 ? iA : iB; if ( dot( cGx, cGx ) + dot( cGy, cGy ) > 0.02 ) cInk = 0.0; }
-  else { cInk = max( max( slot( uPA[ 0 ], uPB[ 0 ], uPR.x ), slot( uPA[ 1 ], uPB[ 1 ], uPR.y ) ), max( slot( uPA[ 2 ], uPB[ 2 ], uPR.z ), slot( uPA[ 3 ], uPB[ 3 ], uPR.w ) ) ); if ( dot( cGx, cGx ) + dot( cGy, cGy ) > 0.0004 ) cInk = 0.0; }
+  else { cInk = max( max( slot( uPA[ 0 ], uPB[ 0 ], uPC[ 0 ], uPR.x ), slot( uPA[ 1 ], uPB[ 1 ], uPC[ 1 ], uPR.y ) ), max( slot( uPA[ 2 ], uPB[ 2 ], uPC[ 2 ], uPR.z ), slot( uPA[ 3 ], uPB[ 3 ], uPC[ 3 ], uPR.w ) ) ); if ( dot( cGx, cGx ) + dot( cGy, cGy ) > 0.0004 ) cInk = 0.0; }
   cInk *= clamp( 0.955 + 0.8 * tone, 0.0, 1.0 );                                       // the ink sits on the yarns, a little fabric shows between them
   diffuseColor.rgb = mix( diffuseColor.rgb, uInk * ( 1.0 + 0.35 * tone ), cInk );`)
       .replace("#include <roughnessmap_fragment>", `float roughnessFactor = mix( clamp( cRel.b + cRo, 0.5, 1.0 ), 0.80, cInk );`)
@@ -198,7 +200,8 @@ export const LOOKS = {
   sweatBlack: { color: [0.088, 0.088, 0.091], sheen: [0.085, 0.085, 0.088], ink: [1.35, 0.50, 0.005], thread: [0.025, 0.025, 0.026], wear: 0.05 },
   jetBlack: { color: [0.101, 0.096, 0.096], sheen: [0.10, 0.10, 0.10], ink: [0.30, 0.30, 0.30], thread: [0.03, 0.03, 0.03], wear: 0.05 },   // Jet Black
 };
-// Prints of one product on a collection garment: [{ art, panel: "F" | "B" | "SL" | "SR", cx, top, width (m, size-M pattern), mirror }], at most
+// Prints of one product on a collection garment: [{ art, panel: "F" | "B" | "SL" | "SR", cx, top, width (m, size-M pattern), aspect, mirror,
+// rot, crop: [u0, v0, u1, v1] the part of the artwork used (width / aspect then describe that part) }], at most
 // two different artworks (the material's two print textures). art = a print file in /live/tex (white artwork on black, as print_chest /
 // print_back). The hoodie keeps its own fixed prints (its own coordinates; this is not used for it).
 const PANEL = { F: 20, B: 30, SL: 40, SR: 50, FL: 60, BL: 70, FR: 80, BR: 90 }, ASPECT = { print_chest: 1008 / 1512, print_back: 1206 / 1848 };
@@ -208,7 +211,7 @@ export function setPrints(m, prints = []) {
   for (let i = 0; i < 4; i++) {
     const p = prints[i], A = u.uPA.value[i], B = u.uPB.value[i];
     if (!p || !arts.includes(p.art)) { B.z = 0; u.uPR.value.setComponent(i, 0); continue; }
-    A.set(PANEL[p.panel], p.cx, p.top, p.width); B.set(p.aspect || ASPECT[p.art] || 1, p.mirror ? -1 : 1, 1, arts.indexOf(p.art)); u.uPR.value.setComponent(i, p.rot || 0);
+    A.set(PANEL[p.panel], p.cx, p.top, p.width); B.set(p.aspect || ASPECT[p.art] || 1, p.mirror ? -1 : 1, 1, arts.indexOf(p.art)); u.uPR.value.setComponent(i, p.rot || 0); u.uPC.value[i].set(...(p.crop || [0, 0, 1, 1]));
   }
   return true;
 }
@@ -228,7 +231,7 @@ export function denimMaterial(renderer, base, mpu, opts = {}) {
     uAo: { value: 1 }, uTone: { value: 0.95 }, uYarn: { value: 0.5 }, uRelief: { value: 1.0 }, uStitch: { value: 0.85 }, uPale: { value: opts.pale ?? 0.21 }, uPaleC: { value: new THREE.Color(...(opts.paleC || [0.30, 0.36, 0.43])) } };
   if (opts.blue) u.uBlue.value.set(...opts.blue);
   if (opts.thread) u.uThread.value.setRGB(...opts.thread);
-  if (PR) Object.assign(u, { tBack: { value: L("print_back", { repeat: false }) }, tChest: { value: L("print_chest", { repeat: false }) }, uPA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1, 0, 0, 1)) }, uPB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 1, 0, 0)) }, uPR: { value: new THREE.Vector4() }, uInk: { value: new THREE.Color(...(opts.ink || [0.8, 0.79, 0.76])) }, uM: { value: mpu, base } });
+  if (PR) Object.assign(u, { tBack: { value: L("print_back", { repeat: false }) }, tChest: { value: L("print_chest", { repeat: false }) }, uPA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1, 0, 0, 1)) }, uPB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 1, 0, 0)) }, uPC: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uPR: { value: new THREE.Vector4() }, uInk: { value: new THREE.Color(...(opts.ink || [0.8, 0.79, 0.76])) }, uM: { value: mpu, base } });
   if (opts.name) m.name = `AML_Denim_${opts.name}`;
   m.userData.renderer = renderer;
   lab("D", u, m);
@@ -259,7 +262,7 @@ ${NEW ? `  // supplied denim: one 3/1 twill at its true size (26 yarns per cm: t
   diffuseColor.rgb *= 1.0 - 0.22 * cNear * exp( -sq( cSide / ( uTh.y * 2.2 ) ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, uThread * ( 1.0 + 0.3 * tone ), cThread );${PR ? `
   // hand-sewn patches: the printed tiger sits on the cloth, a little of the twill shows through, worn like the rest
-  cGx = dFdx( vPr ); cGy = dFdy( vPr ); cInk = max( max( slot( uPA[ 0 ], uPB[ 0 ], uPR.x ), slot( uPA[ 1 ], uPB[ 1 ], uPR.y ) ), max( slot( uPA[ 2 ], uPB[ 2 ], uPR.z ), slot( uPA[ 3 ], uPB[ 3 ], uPR.w ) ) );
+  cGx = dFdx( vPr ); cGy = dFdy( vPr ); cInk = max( max( slot( uPA[ 0 ], uPB[ 0 ], uPC[ 0 ], uPR.x ), slot( uPA[ 1 ], uPB[ 1 ], uPC[ 1 ], uPR.y ) ), max( slot( uPA[ 2 ], uPB[ 2 ], uPC[ 2 ], uPR.z ), slot( uPA[ 3 ], uPB[ 3 ], uPC[ 3 ], uPR.w ) ) );
   if ( dot( cGx, cGx ) + dot( cGy, cGy ) > 0.0004 ) cInk = 0.0; cInk *= clamp( 0.93 + 0.9 * tone, 0.0, 1.0 );
   diffuseColor.rgb = mix( diffuseColor.rgb, uInk * ( 1.0 + 0.4 * tone ), cInk );` : ""}`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp( cRel.b + dRo, 0.4, 1.0 );")

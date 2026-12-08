@@ -337,9 +337,10 @@
       },
       "thumb": "/page/thumbs/white-longsleeve.webp",
       "prints": [
-        { "art": "print_skel_chest", "panel": "F", "cx": 0.125, "top": -0.2, "width": 0.15, "aspect": 0.592 },
+        { "art": "print_skel_chest", "panel": "F", "cx": 0.10, "top": -0.18, "width": 0.14, "aspect": 0.592 },
         { "art": "print_skel_sleeve", "panel": "SL", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true },
-        { "art": "print_skel_sleeve", "panel": "SR", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true }
+        { "art": "print_skel_sleeve", "panel": "SR", "cx": 0.0276, "top": -0.13, "width": 0.0548, "aspect": 4.091, "mirror": true, "crop": [0, 0, 0.761, 1] },
+        { "art": "print_skel_sleeve", "panel": "SR", "cx": -0.0084, "top": -0.13, "width": 0.01721, "aspect": 13.03, "crop": [0.761, 0, 1, 1] }
       ]
     },
     {
@@ -396,9 +397,10 @@
       },
       "thumb": "/page/thumbs/black-longsleeve.webp",
       "prints": [
-        { "art": "print_skel_chest", "panel": "F", "cx": 0.125, "top": -0.2, "width": 0.15, "aspect": 0.592 },
+        { "art": "print_skel_chest", "panel": "F", "cx": 0.10, "top": -0.18, "width": 0.14, "aspect": 0.592 },
         { "art": "print_skel_sleeve", "panel": "SL", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true },
-        { "art": "print_skel_sleeve", "panel": "SR", "cx": 0.019, "top": -0.13, "width": 0.072, "aspect": 3.1134, "mirror": true }
+        { "art": "print_skel_sleeve", "panel": "SR", "cx": 0.0276, "top": -0.13, "width": 0.0548, "aspect": 4.091, "mirror": true, "crop": [0, 0, 0.761, 1] },
+        { "art": "print_skel_sleeve", "panel": "SR", "cx": -0.0084, "top": -0.13, "width": 0.01721, "aspect": 13.03, "crop": [0.761, 0, 1, 1] }
       ]
     },
     {
