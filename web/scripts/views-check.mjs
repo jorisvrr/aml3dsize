@@ -24,7 +24,7 @@ const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const o = win
 // product change while a flat lay is shown -> 3D, the new product's thumbnails
 await p.click('.view-btn[data-view="front"]'); await p.waitForTimeout(500);
 await p.evaluate(() => document.querySelector('#cards a[data-id="washed-black-denim"]').click()); await settle(); const s4 = await st(); console.log(JSON.stringify(s4));
-ok(!s4.flat && !s4.paused && s4.btn === "front:washed-black-denim-front.webp 3d*", "denim: back to 3D, only its front offered");
+ok(!s4.flat && !s4.paused && s4.btn === "front:washed-black-denim-front.webp back:washed-black-denim-back.webp 3d*", "denim: back to 3D, its front and back offered (flat lays supplied 8 Dec 2026)");
 await p.locator("#stage").screenshot({ path: `${out}/v_denim3d.png` });
 await p.click('.view-btn[data-view="front"]'); await p.waitForTimeout(700); await p.locator("#stage").screenshot({ path: `${out}/v_denimfront.png` });
 await p.evaluate(() => document.querySelector('#cards a[data-id="black-hoodie"]').click()); await settle(); const s5 = await st(); ok(!s5.views && !s5.flat && !s5.paused, "black hoodie: no verified flat lay, no thumbnails, 3D");

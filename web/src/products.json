@@ -404,7 +404,7 @@
       ]
     },
     {
-      "id": "washed-black-denim", "flats": ["front"],
+      "id": "washed-black-denim", "flats": ["front", "back"],
       "title": "AML / Nolita Tiger ‘Washed Black’ Patchwork Denim",
       "short": "Washed Black Patchwork Denim",
       "price": "$200",
@@ -476,7 +476,7 @@
       "thumb": "/page/thumbs/washed-black-denim.webp"
     },
     {
-      "id": "black-sweatpants", "flats": ["front"],
+      "id": "black-sweatpants", "flats": ["front", "back"],
       "title": "AML / Nolita Tiger ‘Black’ Straight Leg Sweatpants",
       "short": "Black Straight Leg Sweatpants",
       "price": "$110",
