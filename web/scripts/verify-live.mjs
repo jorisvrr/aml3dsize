@@ -33,7 +33,7 @@ async function open(ctxOpts, tag) {
   });
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(BASE + "/?debug");
+  await page.goto(BASE + "/black-hoodie?debug");
   await page.fill("#pw", PW);
   const t0 = Date.now();
   await Promise.all([page.waitForNavigation(), page.keyboard.press("Enter")]);
